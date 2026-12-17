@@ -240,6 +240,11 @@ def audit(
     fail_over: float = typer.Option(
         0.0, "--fail-over", help="Exit 2 if monthly savings exceed this USD amount (for CI)"
     ),
+    explain: bool = typer.Option(
+        False,
+        "--explain",
+        help="Add a plain-English summary of the top findings, written by your configured LLM",
+    ),
 ) -> None:
     """Find Snowflake savings in about a minute. No server, no LLM, read-only.
 
@@ -332,6 +337,9 @@ def audit(
         if not result.account:
             result.account = config.snowflake_connection_name or config.snowflake_account
 
+    if explain:
+        _add_llm_summary(result, config)
+
     output.write_text(render(result, fmt), encoding="utf-8")
     _print_audit_summary(result)
     console.print(f"\n[green]✓ Report written to[/green] [bold]{output.resolve()}[/bold]")
@@ -350,6 +358,24 @@ def audit(
         webbrowser.open(output.resolve().as_uri())
     if fail_over and result.monthly_savings_usd > fail_over:
         raise typer.Exit(2)
+
+
+def _add_llm_summary(result, config) -> None:
+    """Fill result.executive_summary from the configured LLM. Never fails the audit."""
+    from frostwatch.analysis.audit_summary import summarize_findings
+    from frostwatch.llm.factory import get_llm_provider
+
+    if not result.findings:
+        return
+    try:
+        llm = get_llm_provider(config)
+        with console.status(f"Explaining the top findings with {llm.provider_name()}..."):
+            result.executive_summary = asyncio.run(summarize_findings(llm, result))
+    except Exception as exc:
+        console.print(
+            f"[yellow]Skipped the plain-English summary: {exc}. Set llm_provider and "
+            "llm_api_key (or FROSTWATCH_LLM_API_KEY) to enable --explain.[/yellow]"
+        )
 
 
 def _print_audit_summary(result) -> None:
@@ -378,6 +404,8 @@ def _print_audit_summary(result) -> None:
         f"{money(result.monthly_compute_spend_usd)}/month of warehouse compute"
         + (" [yellow](demo data)[/yellow]" if result.demo else "")
     )
+    if result.executive_summary:
+        console.print(f"\n[bold]In plain English[/bold]\n{result.executive_summary}")
 
 
 @app.command()

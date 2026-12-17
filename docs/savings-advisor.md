@@ -55,12 +55,25 @@ Compute savings for one warehouse are capped at 70 percent of its spend so overl
 --price 2.40           Your contract price per credit (default 3.00)
 --storage-price 23     USD per TB-month
 --fail-over 500        Exit with code 2 if monthly savings exceed $500 (use in CI)
+--explain              Add a plain-English summary of the top findings, written by your LLM
 --no-open              Do not open the report in a browser
 ```
 
+## Plain-English summary (optional)
+
+The audit itself never needs an LLM. If you want a short note you can forward to a finance or engineering lead, add `--explain`:
+
+```bash
+FROSTWATCH_LLM_PROVIDER=anthropic FROSTWATCH_LLM_API_KEY=sk-... frostwatch audit --explain
+```
+
+FrostWatch sends the top five findings (title, object name, evidence and dollar estimate) to the LLM you configured and puts its answer at the top of the report under **In plain English**. Fix SQL is never sent. With Ollama, nothing leaves your machine. If the LLM call fails, the audit still finishes without the summary.
+
+In the web UI, the **Savings** page has an **Explain top findings** button (`POST /api/advisor/explain`). Set `advisor_llm_summary: true` to write the summary automatically after every sync.
+
 ## In the web UI
 
-When you run `frostwatch serve`, an audit runs after every scheduled sync and shows on the **Savings** page, with a **Run audit now** button and a link to the shareable report. API: `GET /api/advisor`, `POST /api/advisor/run`, `GET /api/advisor/report.html`, `GET /api/advisor/report.md`.
+When you run `frostwatch serve`, an audit runs after every scheduled sync and shows on the **Savings** page, with a **Run audit now** button and a link to the shareable report. API: `GET /api/advisor`, `POST /api/advisor/run`, `POST /api/advisor/explain`, `GET /api/advisor/report.html`, `GET /api/advisor/report.md`.
 
 ## Weekly audit in GitHub Actions
 

@@ -10,11 +10,12 @@ import {
   Download,
   ExternalLink,
   CheckCircle2,
+  Sparkles,
 } from 'lucide-react';
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip } from 'recharts';
 import { format, formatDistanceToNow, parseISO } from 'date-fns';
 import clsx from 'clsx';
-import { getAdvisor, getAdvisorHistory, runAdvisor } from '../api/client';
+import { explainAdvisor, getAdvisor, getAdvisorHistory, runAdvisor } from '../api/client';
 import type { AdvisorFinding } from '../api/client';
 
 const SEVERITY_STYLES: Record<string, string> = {
@@ -145,6 +146,14 @@ export default function Savings() {
       qc.invalidateQueries({ queryKey: ['advisor-history'] });
     },
   });
+  const explain = useMutation({
+    mutationFn: explainAdvisor,
+    onSuccess: (res) => {
+      qc.setQueryData(['advisor'], (prev: typeof data) =>
+        prev ? { ...prev, executive_summary: res.executive_summary } : prev,
+      );
+    },
+  });
   const [category, setCategory] = useState('all');
 
   const findings = useMemo(
@@ -246,6 +255,48 @@ export default function Savings() {
               </p>
             </div>
           </div>
+
+          {data.findings.length > 0 && (
+            <div className="rounded-xl border border-frost-500/30 bg-frost-500/5 p-4">
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <p className="text-sm font-semibold text-gray-100 flex items-center gap-2">
+                  <Sparkles size={16} className="text-frost-400" /> In plain English
+                </p>
+                <button
+                  onClick={() => explain.mutate()}
+                  disabled={explain.isPending}
+                  className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-gray-600 text-gray-200 hover:bg-gray-800 disabled:opacity-60"
+                >
+                  <RefreshCw size={12} className={clsx(explain.isPending && 'animate-spin')} />
+                  {explain.isPending
+                    ? 'Explaining…'
+                    : data.executive_summary
+                      ? 'Explain again'
+                      : 'Explain top findings'}
+                </button>
+              </div>
+              {data.executive_summary ? (
+                <>
+                  <p className="mt-2 text-sm text-gray-300 whitespace-pre-line">
+                    {data.executive_summary}
+                  </p>
+                  <p className="mt-2 text-xs text-gray-500">
+                    Written by your configured LLM from the findings below. Check the numbers
+                    against the cards.
+                  </p>
+                </>
+              ) : (
+                <p className="mt-2 text-xs text-gray-400">
+                  Ask your configured LLM to explain the top findings in business language, ready
+                  to forward to a finance or engineering lead. Only titles, objects, evidence and
+                  dollar estimates are sent, never the fix SQL.
+                </p>
+              )}
+              {explain.error && (
+                <p className="mt-2 text-xs text-red-300">{(explain.error as Error).message}</p>
+              )}
+            </div>
+          )}
 
           {data.changes && data.changes.resolved.length > 0 && (
             <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4">

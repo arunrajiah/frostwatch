@@ -217,6 +217,9 @@ class AuditResult:
     findings: list[Finding]
     skipped: dict[str, str]
     demo: bool = False
+    # Optional plain-English summary of the top findings, written by the LLM
+    # (see analysis.audit_summary). Empty when no LLM pass was run.
+    executive_summary: str = ""
 
     @property
     def annual_savings_usd(self) -> float:

@@ -56,6 +56,9 @@ class FrostWatchConfig(BaseSettings):
     sync_cron: str = "0 */6 * * *"
     snowflake_query_limit: int = 500
     alert_threshold_multiplier: float = 3.0
+    # After each sync, ask the LLM for a plain-English summary of the top
+    # Savings Advisor findings. Off by default: the audit itself needs no LLM.
+    advisor_llm_summary: bool = False
 
     # ── dbt Cloud integration ─────────────────────────────────────────────────
     dbt_cloud_account_id: str = ""

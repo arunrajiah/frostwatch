@@ -76,7 +76,7 @@ Make the first win take one minute instead of one afternoon.
 - [x] SSO (externalbrowser), key-pair, and connections.toml auth
 - [x] Savings trend over time on the Savings page (v0.5.1)
 - [x] Track which findings were fixed between audits (v0.5.1)
-- [ ] Optional LLM pass that explains the top findings in business language
+- [x] Optional LLM pass that explains the top findings in business language (v0.5.2)
 
 ---
 

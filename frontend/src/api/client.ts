@@ -243,6 +243,7 @@ export interface AdvisorResult {
   findings: AdvisorFinding[];
   skipped?: Record<string, string>;
   demo?: boolean;
+  executive_summary?: string;
   changes?: AdvisorChanges;
 }
 
@@ -265,3 +266,6 @@ export const getAdvisor = (): Promise<AdvisorResult> => request<AdvisorResult>('
 
 export const runAdvisor = (days = 30): Promise<AdvisorResult> =>
   request<AdvisorResult>(`/advisor/run?days=${days}`, { method: 'POST' });
+
+export const explainAdvisor = (): Promise<{ executive_summary: string }> =>
+  request<{ executive_summary: string }>('/advisor/explain', { method: 'POST' });
