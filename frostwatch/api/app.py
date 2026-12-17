@@ -166,7 +166,9 @@ def create_app() -> FastAPI:
     _repo_dist = Path(__file__).parent.parent.parent / "frontend" / "dist"
     frontend_dist = _pkg_dist if _pkg_dist.exists() else _repo_dist
 
-    if frontend_dist.exists():
+    # An empty dist folder (e.g. created only to satisfy the wheel build) has no
+    # assets to serve, so skip the UI instead of failing at startup.
+    if (frontend_dist / "assets").is_dir():
         app.mount(
             "/assets",
             StaticFiles(directory=str(frontend_dist / "assets")),
