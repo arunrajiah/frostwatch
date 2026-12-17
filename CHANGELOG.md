@@ -7,6 +7,21 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [0.5.2] - 2026-12-17
+
+### Added
+
+- **Plain-English summary of the top savings findings** (optional LLM pass). `frostwatch audit --explain` asks your configured LLM to explain the top five findings in business language and puts the note at the top of the HTML and Markdown reports. The Savings page has an **Explain top findings** button (`POST /api/advisor/explain`), and `advisor_llm_summary: true` writes the summary after every sync. Only finding titles, objects, evidence and dollar estimates are sent, never the fix SQL. The audit itself still needs no LLM.
+
+### Fixed
+
+- Saving any change on the Settings page replaced the in-memory Snowflake password, LLM API key, SMTP password, dbt Cloud token and key passphrase with the masked value `**********`, so syncs, LLM calls and email failed until the server restarted. Settings updates now keep the existing secrets.
+
+### Security
+
+- Upgraded `react-router-dom` to 7.18.8 (GHSA-2rq8-3rm6-2w8f, GHSA-qhgm-jj2j-75wj), which had started failing `npm audit` on main.
+- Refreshed frontend build tooling: vite 8.4, `@vitejs/plugin-react` 6.3, postcss 8.5.35, autoprefixer 10.7, and `@tanstack/react-query` 5.108.
+
 ## [0.5.1] - 2026-11-09
 
 ### Added

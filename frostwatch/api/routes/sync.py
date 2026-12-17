@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import json
 from datetime import UTC, datetime
 
@@ -227,7 +228,15 @@ async def run_sync(config, snowflake_client, llm_provider=None) -> None:
             from frostwatch.analysis.advisor import run_audit
             from frostwatch.api.routes.advisor import save_audit
 
-            await save_audit(await run_audit(snowflake_client, config, days=30))
+            audit_result = await run_audit(snowflake_client, config, days=30)
+            if llm_provider is not None and getattr(config, "advisor_llm_summary", False):
+                from frostwatch.analysis.audit_summary import summarize_findings
+
+                with contextlib.suppress(Exception):
+                    audit_result.executive_summary = await summarize_findings(
+                        llm_provider, audit_result
+                    )
+            await save_audit(audit_result)
         except Exception:
             pass
 

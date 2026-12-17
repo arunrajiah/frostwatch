@@ -135,6 +135,40 @@ async def run_advisor(request: Request, days: int = 30) -> dict:
     return out
 
 
+async def explain_latest(llm) -> AuditResult | None:
+    """Add the LLM's plain-English summary to the latest stored audit."""
+    from frostwatch.analysis.audit_summary import summarize_findings
+
+    async with get_db() as session:
+        row = (
+            await session.execute(
+                select(AdvisorRun).order_by(AdvisorRun.generated_at.desc()).limit(1)
+            )
+        ).scalar_one_or_none()
+        if row is None:
+            return None
+        result = AuditResult.from_dict(json.loads(row.result_json))
+        result.executive_summary = await summarize_findings(llm, result)
+        row.result_json = json.dumps(result.to_dict())
+    return result
+
+
+@router.post("/advisor/explain")
+@limiter.limit("5/minute")
+async def explain_advisor(request: Request) -> dict:
+    """Explain the top findings of the latest audit in plain English with the configured LLM."""
+    llm = request.app.state.llm_provider
+    if llm is None:
+        raise HTTPException(status_code=400, detail="No LLM provider is configured")
+    try:
+        result = await explain_latest(llm)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"LLM request failed: {exc}") from exc
+    if result is None:
+        raise HTTPException(status_code=404, detail="No audit yet")
+    return {"executive_summary": result.executive_summary}
+
+
 @router.get("/advisor/report.html", response_class=HTMLResponse)
 async def advisor_report_html() -> HTMLResponse:
     result = await _latest()

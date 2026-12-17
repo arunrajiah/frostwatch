@@ -40,6 +40,17 @@ def _config_to_response(config: FrostWatchConfig) -> SettingsResponse:
     )
 
 
+def merge_settings(current: FrostWatchConfig, updates: dict) -> FrostWatchConfig:
+    """Apply a settings update without losing secrets that were not part of it.
+
+    Dumping the config to JSON masks every SecretStr as "**********", so the new
+    config is built from the live field values instead.
+    """
+    data = {name: getattr(current, name) for name in FrostWatchConfig.model_fields}
+    data.update(updates)
+    return FrostWatchConfig(**data)
+
+
 @router.get("/settings", response_model=SettingsResponse)
 async def get_settings(request: Request) -> SettingsResponse:
     return _config_to_response(request.app.state.config)
@@ -53,20 +64,9 @@ async def update_settings(
     app = request.app
     current_config = app.state.config
 
-    current_data = current_config.model_dump(mode="json")
-    for secret_field in ("snowflake_password", "llm_api_key", "email_smtp_password"):
-        if secret_field in current_data and isinstance(current_data[secret_field], dict):
-            current_data[secret_field] = current_data[secret_field].get("secret_value", "")
-
     updates = update.model_dump(exclude_none=True)
-    current_data.update(updates)
-    current_data.pop("db_path", None)
-
-    if "data_dir" in current_data:
-        current_data["data_dir"] = str(current_data["data_dir"])
-
     try:
-        new_config = FrostWatchConfig(**current_data)
+        new_config = merge_settings(current_config, updates)
     except Exception as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 

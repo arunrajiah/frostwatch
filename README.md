@@ -76,7 +76,7 @@ frostwatch demo        # full UI with 35 days of synthetic data, no Snowflake ne
 
 **Find savings now**
 
-- **Savings Advisor / `frostwatch audit`**: 11 rule-based checks with dollar estimates and fix SQL, as a CLI report or a page in the UI, refreshed after every sync. No LLM needed. [Docs](https://arunrajiah.github.io/frostwatch/savings-advisor/)
+- **Savings Advisor / `frostwatch audit`**: 11 rule-based checks with dollar estimates and fix SQL, as a CLI report or a page in the UI, refreshed after every sync. No LLM needed, and `--explain` adds an optional plain-English summary for your CFO. [Docs](https://arunrajiah.github.io/frostwatch/savings-advisor/)
 - **Quick Audit SQL**: the core checks as one script for a Snowsight worksheet, zero install
 
 **Find what's driving spend**

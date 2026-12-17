@@ -60,6 +60,8 @@ pre{position:relative;background:var(--code);color:var(--codeink);padding:12px 1
 overflow-x:auto;font-size:12.5px;margin:8px 0 0}
 button.copy{position:absolute;top:6px;right:6px;font-size:11px;border:0;border-radius:6px;padding:3px 8px;cursor:pointer;
 background:#1e293b;color:#e2e8f0}
+.plain{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:12px;
+padding:16px 18px;margin-top:24px;white-space:pre-line}.plain .mute{font-size:12px}
 .cta{margin-top:40px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px}
 .cta code{background:var(--bg);padding:2px 6px;border-radius:4px}
 footer{margin-top:28px;font-size:13px}a{color:var(--accent)}
@@ -85,6 +87,12 @@ footer{margin-top:28px;font-size:13px}a{color:var(--accent)}
   <div class="kpi"><span class="mute">Findings</span><b>{{ r.findings|length }}</b>
     <span class="mute">{{ counts.high }} high &middot; {{ counts.medium }} medium &middot; {{ counts.low + counts.info }} other</span></div>
 </div>
+
+{% if r.executive_summary %}
+<div class="plain"><b>In plain English</b>
+{{ r.executive_summary }}
+<span class="mute">Written by an AI model from the findings below. Check the numbers against the table.</span></div>
+{% endif %}
 
 {% if r.findings %}
 <h2>Summary</h2>
@@ -170,6 +178,17 @@ def render_markdown(result: AuditResult) -> str:
         + (f", account `{result.account}`" if result.account else "")
         + ".",
         "",
+    ]
+    if result.executive_summary:
+        lines += [
+            "## In plain English",
+            "",
+            result.executive_summary,
+            "",
+            "_Written by an AI model from the findings below._",
+            "",
+        ]
+    lines += [
         "| # | Severity | Finding | Object | Est. saving / mo |",
         "|---|---|---|---|---|",
     ]
