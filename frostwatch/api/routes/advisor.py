@@ -12,6 +12,7 @@ from sqlalchemy import select
 from frostwatch.analysis.advisor import AuditResult, run_audit
 from frostwatch.analysis.audit_report import render_html, render_markdown
 from frostwatch.api.limiter import limiter
+from frostwatch.core.accounts import request_config
 from frostwatch.core.db import AdvisorRun, get_db
 
 router = APIRouter()
@@ -118,7 +119,7 @@ async def run_advisor(request: Request, days: int = 30) -> dict:
     """Run a fresh audit against Snowflake (read-only, usually under a minute)."""
     from frostwatch.snowflake.client import SnowflakeClient
 
-    config = request.app.state.config
+    config = request_config(request)
     if not (config.snowflake_account or config.snowflake_connection_name):
         raise HTTPException(status_code=400, detail="Snowflake is not configured")
     client = SnowflakeClient(config)

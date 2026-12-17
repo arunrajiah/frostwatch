@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException, Request
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from frostwatch.api.models import SettingsResponse, SettingsUpdate
+from frostwatch.core.accounts import request_config
 from frostwatch.core.config import FrostWatchConfig
 from frostwatch.core.db import SettingsStore, get_db
 from frostwatch.llm.factory import get_llm_provider
@@ -92,8 +93,10 @@ async def update_settings(
 async def test_snowflake_connection(request: Request) -> dict:
     from frostwatch.snowflake.client import SnowflakeClient
 
-    config = request.app.state.config
-    if not config.snowflake_account or not config.snowflake_user:
+    config = request_config(request)
+    if not (config.snowflake_account and config.snowflake_user) and not (
+        config.snowflake_connection_name
+    ):
         raise HTTPException(status_code=400, detail="Snowflake account and user are required")
 
     try:

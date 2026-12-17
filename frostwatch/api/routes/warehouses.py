@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from sqlalchemy import select
 
 from frostwatch.api.models import WarehouseAgg, WarehouseMetric
+from frostwatch.core.accounts import request_config
 from frostwatch.core.db import CachedQuery, CachedWarehouseMetric, get_db
 
 router = APIRouter()
@@ -17,7 +18,7 @@ async def get_warehouses(
     request: Request,
     days: int = Query(default=30, ge=1, le=365),
 ) -> list[WarehouseAgg]:
-    config = request.app.state.config
+    config = request_config(request)
     credits_per_dollar: float = config.credits_per_dollar
 
     cutoff = datetime.now(UTC) - timedelta(days=days)
@@ -75,7 +76,7 @@ async def get_warehouse_timeseries(
     days: int = Query(default=30, ge=1, le=365),
     warehouse: str | None = Query(default=None),
 ) -> list[WarehouseMetric]:
-    config = request.app.state.config
+    config = request_config(request)
     credits_per_dollar: float = config.credits_per_dollar
 
     cutoff = datetime.now(UTC) - timedelta(days=days)

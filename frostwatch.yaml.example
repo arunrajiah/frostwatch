@@ -51,3 +51,15 @@ cors_origins:
 # ── Storage ───────────────────────────────────────────────────────────────────
 # Where FrostWatch stores its SQLite database and logs
 data_dir: "~/.frostwatch"
+
+# ── Several Snowflake accounts (optional) ─────────────────────────────────────
+# Watch more than one Snowflake account from this install. Each account inherits
+# every setting above and overrides what it lists. The first is the default.
+# See docs/multi-account.md for every key.
+# accounts:
+#   - name: prod
+#     label: "Production"
+#     snowflake_account: "acme-prod"
+#   - name: dev
+#     snowflake_account: "acme-dev"
+#     slack_webhook_url: "https://hooks.slack.com/services/..."

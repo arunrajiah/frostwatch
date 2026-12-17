@@ -7,6 +7,16 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [0.6.0] - Unreleased
+
+### Added
+
+- **Several Snowflake accounts in one install.** Add an `accounts:` list to `config.yaml` and FrostWatch watches each account with its own database, sync and weekly digest. Accounts inherit every top-level setting and override only what differs (connection, contract price, budgets, digest channel). The dashboard gets a **Snowflake account** switcher and an **All accounts** page with cost, open anomalies, savings found and last sync side by side. API requests pick an account with the `X-FrostWatch-Account` header or `?account=`, `GET /api/accounts` returns the combined view and `POST /api/accounts/sync` syncs them all. New CLI: `frostwatch accounts`, `frostwatch sync --account NAME` and `frostwatch audit --use NAME`. An account named `default` keeps an existing install's history. Installs without an `accounts:` list work exactly as before. [Docs](docs/multi-account.md)
+
+### Fixed
+
+- `save_config` wrote secrets to `config.yaml` as `**********`. It now writes the real values, including each account's.
+
 ## [0.5.2] - 2026-12-17
 
 ### Added

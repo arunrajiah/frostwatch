@@ -11,6 +11,7 @@ from frostwatch.api.models import (
     CostBreakdownItem,
     DashboardSummary,
 )
+from frostwatch.core.accounts import request_config
 from frostwatch.core.db import AnomalyRecord, CachedQuery, CachedWarehouseMetric, SyncRun, get_db
 
 router = APIRouter()
@@ -18,7 +19,7 @@ router = APIRouter()
 
 @router.get("/dashboard", response_model=DashboardSummary)
 async def get_dashboard(request: Request) -> DashboardSummary:
-    config = request.app.state.config
+    config = request_config(request)
     credits_per_dollar: float = config.credits_per_dollar
 
     now = datetime.now(UTC)

@@ -8,12 +8,14 @@ import Reports from './pages/Reports';
 import Settings from './pages/Settings';
 import Dbt from './pages/Dbt';
 import Savings from './pages/Savings';
+import Accounts from './pages/Accounts';
 
 export default function App() {
   return (
     <Layout>
       <Routes>
         <Route path="/" element={<Dashboard />} />
+        <Route path="/accounts" element={<Accounts />} />
         <Route path="/savings" element={<Savings />} />
         <Route path="/queries" element={<Queries />} />
         <Route path="/warehouses" element={<Warehouses />} />

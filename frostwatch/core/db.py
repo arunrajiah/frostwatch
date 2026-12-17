@@ -5,13 +5,26 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from datetime import date, datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from sqlalchemy import Date, DateTime, Float, Integer, String, Text, UniqueConstraint, text
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-_engine = None
-_session_factory = None
+from frostwatch.core.accounts import DEFAULT_ACCOUNT, current_account, list_accounts
+
+if TYPE_CHECKING:
+    from frostwatch.core.config import FrostWatchConfig
+
+# One SQLite database per Snowflake account (see core.accounts).
+_engines: dict[str, AsyncEngine] = {}
+_session_factories: dict[str, async_sessionmaker[AsyncSession]] = {}
+_default_account: str = DEFAULT_ACCOUNT
 
 
 class Base(DeclarativeBase):
@@ -194,15 +207,13 @@ class ResourceMonitor(Base):
     synced_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
 
 
-async def init_db(db_path: Path) -> None:
-    global _engine, _session_factory
-
+async def init_db(db_path: Path, account: str = DEFAULT_ACCOUNT) -> None:
+    """Open (and migrate) the SQLite database for one account."""
     db_path.parent.mkdir(parents=True, exist_ok=True)
     url = f"sqlite+aiosqlite:///{db_path}"
-    _engine = create_async_engine(url, echo=False, future=True)
-    _session_factory = async_sessionmaker(_engine, expire_on_commit=False)
+    engine = create_async_engine(url, echo=False, future=True)
 
-    async with _engine.begin() as conn:
+    async with engine.begin() as conn:
         await conn.execute(text("PRAGMA journal_mode=WAL"))
         await conn.run_sync(Base.metadata.create_all)
         # Inline migrations for columns added after initial release
@@ -214,12 +225,41 @@ async def init_db(db_path: Path) -> None:
             with contextlib.suppress(Exception):
                 await conn.execute(text(migration_sql))
 
+    old = _engines.get(account)
+    _engines[account] = engine
+    _session_factories[account] = async_sessionmaker(engine, expire_on_commit=False)
+    if old is not None and old is not engine:
+        await old.dispose()
+
+
+async def init_account_dbs(config: FrostWatchConfig) -> None:
+    """Open the database of every configured account; the first is the default."""
+    global _default_account
+    accounts = list_accounts(config)
+    for acct in accounts:
+        await init_db(acct.db_path, acct.name)
+    _default_account = accounts[0].name
+
+
+def active_account() -> str:
+    """Name of the account get_db() would open right now."""
+    return current_account() or _default_account
+
+
+def initialized_accounts() -> list[str]:
+    return list(_session_factories)
+
 
 @asynccontextmanager
-async def get_db() -> AsyncGenerator[AsyncSession, None]:
-    if _session_factory is None:
-        raise RuntimeError("Database not initialized. Call init_db() first.")
-    async with _session_factory() as session:
+async def get_db(account: str | None = None) -> AsyncGenerator[AsyncSession, None]:
+    """Session on the given account's database, else the current or default one."""
+    name = account or current_account() or _default_account
+    factory = _session_factories.get(name)
+    if factory is None:
+        if not _session_factories:
+            raise RuntimeError("Database not initialized. Call init_db() first.")
+        raise RuntimeError(f"No database open for account {name!r}")
+    async with factory() as session:
         try:
             yield session
             await session.commit()

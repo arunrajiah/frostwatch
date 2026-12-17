@@ -114,12 +114,46 @@ export interface SchedulerJob {
   trigger_description: string;
 }
 
+// ─── Account selection ────────────────────────────────────────────────────────
+
+const ACCOUNT_KEY = 'frostwatch.account';
+
+/** The Snowflake account picked in the UI, or null for the install's first account. */
+export function getSelectedAccount(): string | null {
+  try {
+    return localStorage.getItem(ACCOUNT_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setSelectedAccount(name: string | null): void {
+  try {
+    if (name) localStorage.setItem(ACCOUNT_KEY, name);
+    else localStorage.removeItem(ACCOUNT_KEY);
+  } catch {
+    // storage unavailable (private mode): the default account is used
+  }
+}
+
+/** Add the selected account to a plain link, such as the shareable report. */
+export function withAccount(url: string): string {
+  const account = getSelectedAccount();
+  if (!account) return url;
+  return `${url}${url.includes('?') ? '&' : '?'}account=${encodeURIComponent(account)}`;
+}
+
 // ─── HTTP Helper ──────────────────────────────────────────────────────────────
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
+  const account = getSelectedAccount();
   const res = await fetch(`/api${path}`, {
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
     ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(account ? { 'X-FrostWatch-Account': account } : {}),
+      ...options?.headers,
+    },
   });
 
   if (!res.ok) {
@@ -269,3 +303,38 @@ export const runAdvisor = (days = 30): Promise<AdvisorResult> =>
 
 export const explainAdvisor = (): Promise<{ executive_summary: string }> =>
   request<{ executive_summary: string }>('/advisor/explain', { method: 'POST' });
+
+// ─── Accounts ─────────────────────────────────────────────────────────────────
+
+export interface AccountSummary {
+  name: string;
+  label: string;
+  snowflake_account: string;
+  connected: boolean;
+  last_sync_status: string | null;
+  last_synced: string | null;
+  total_credits_7d: number;
+  total_cost_7d: number;
+  total_credits_30d: number;
+  total_cost_30d: number;
+  open_anomalies: number;
+  monthly_savings_usd: number | null;
+  error: string | null;
+}
+
+export interface AccountsOverview {
+  accounts: AccountSummary[];
+  default_account: string;
+  total_credits_7d: number;
+  total_cost_7d: number;
+  total_credits_30d: number;
+  total_cost_30d: number;
+  open_anomalies: number;
+  monthly_savings_usd: number;
+}
+
+export const getAccounts = (): Promise<AccountsOverview> =>
+  request<AccountsOverview>('/accounts');
+
+export const syncAllAccounts = (): Promise<{ status: string; accounts: string[] }> =>
+  request<{ status: string; accounts: string[] }>('/accounts/sync', { method: 'POST' });

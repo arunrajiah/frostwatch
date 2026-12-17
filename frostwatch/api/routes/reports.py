@@ -10,6 +10,7 @@ from frostwatch.analysis.anomaly import detect_anomalies
 from frostwatch.analysis.cost import compute_cost_breakdown
 from frostwatch.analysis.recommendations import generate_report
 from frostwatch.api.models import ReportResponse
+from frostwatch.core.accounts import request_config
 from frostwatch.core.db import (
     CachedQuery,
     CachedWarehouseMetric,
@@ -52,7 +53,7 @@ async def list_reports() -> list[ReportResponse]:
 
 @router.post("/reports/generate", response_model=ReportResponse, status_code=201)
 async def generate_report_endpoint(request: Request) -> ReportResponse:
-    config = request.app.state.config
+    config = request_config(request)
     llm = request.app.state.llm_provider
 
     period_days = 7

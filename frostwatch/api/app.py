@@ -2,15 +2,17 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import parse_qs
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
 from frostwatch.api.limiter import limiter
+from frostwatch.api.routes.accounts import router as accounts_router
 from frostwatch.api.routes.advisor import router as advisor_router
 from frostwatch.api.routes.anomalies import router as anomalies_router
 from frostwatch.api.routes.dashboard import router as dashboard_router
@@ -23,8 +25,14 @@ from frostwatch.api.routes.scheduler_routes import router as scheduler_router
 from frostwatch.api.routes.settings import router as settings_router
 from frostwatch.api.routes.sync import router as sync_router
 from frostwatch.api.routes.warehouses import router as warehouses_router
+from frostwatch.core.accounts import (
+    ACCOUNT_HEADER,
+    list_accounts,
+    reset_current_account,
+    set_current_account,
+)
 from frostwatch.core.config import load_config
-from frostwatch.core.db import init_db
+from frostwatch.core.db import init_account_dbs
 from frostwatch.core.scheduler import create_scheduler
 from frostwatch.llm.factory import get_llm_provider
 
@@ -43,7 +51,7 @@ async def lifespan(app: FastAPI):
     config = load_config()
     state.config = config
 
-    await init_db(config.db_path)
+    await init_account_dbs(config)
 
     try:
         state.llm_provider = get_llm_provider(config)
@@ -64,6 +72,53 @@ async def lifespan(app: FastAPI):
         scheduler.shutdown(wait=False)
 
 
+class AccountMiddleware:
+    """Pick the Snowflake account for an API request.
+
+    The account comes from the ``X-FrostWatch-Account`` header, or the
+    ``account`` query parameter (for links such as the shareable report).
+    Without either, requests use the first configured account.
+    """
+
+    # Cross-account endpoints that must work whatever account the UI has stored.
+    _EXEMPT = ("/api/accounts",)
+
+    def __init__(self, app) -> None:
+        self.app = app
+
+    async def __call__(self, scope, receive, send) -> None:
+        path = scope.get("path", "")
+        if scope["type"] != "http" or not path.startswith("/api") or path.startswith(self._EXEMPT):
+            await self.app(scope, receive, send)
+            return
+
+        name = ""
+        for key, value in scope.get("headers", []):
+            if key.decode("latin-1").lower() == ACCOUNT_HEADER:
+                name = value.decode("latin-1").strip().lower()
+                break
+        if not name and scope.get("query_string"):
+            qs = parse_qs(scope["query_string"].decode("latin-1"))
+            name = (qs.get("account") or [""])[0].strip().lower()
+
+        if name:
+            config = getattr(scope["app"].state, "config", None)
+            known = [a.name for a in list_accounts(config)] if config is not None else []
+            if name not in known:
+                response = JSONResponse(
+                    {"detail": f"Unknown account {name!r}. Configured: {', '.join(known)}"},
+                    status_code=404,
+                )
+                await response(scope, receive, send)
+                return
+
+        token = set_current_account(name or None)
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            reset_current_account(token)
+
+
 def create_app() -> FastAPI:
     from frostwatch import __version__
 
@@ -81,6 +136,7 @@ def create_app() -> FastAPI:
     app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)  # type: ignore[arg-type]
 
     cors_origins = load_config().cors_origins
+    app.add_middleware(AccountMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=cors_origins,
@@ -102,6 +158,7 @@ def create_app() -> FastAPI:
     app.include_router(insights_router, prefix=api_prefix, tags=["insights"])
     app.include_router(resource_monitors_router, prefix=api_prefix, tags=["resource-monitors"])
     app.include_router(advisor_router, prefix=api_prefix, tags=["advisor"])
+    app.include_router(accounts_router, prefix=api_prefix, tags=["accounts"])
 
     # Installed wheel bundles the built frontend at frostwatch/frontend_dist;
     # a source checkout serves frontend/dist instead.

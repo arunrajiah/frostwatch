@@ -7,7 +7,7 @@ import {
 import { format, parseISO } from 'date-fns';
 import {
   getSettings, updateSettings, getSchedulerJobs, triggerScheduler,
-  testSnowflakeConnection, testEmailConnection,
+  testSnowflakeConnection, testEmailConnection, getAccounts,
 } from '../api/client';
 import type { SettingsResponse } from '../api/client';
 
@@ -110,6 +110,9 @@ export default function Settings() {
   const [schedulerMsg, setSchedulerMsg] = useState<string | null>(null);
   const [snowflakeTestMsg, setSnowflakeTestMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [emailTestMsg, setEmailTestMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const { data: accountsData } = useQuery({ queryKey: ['accounts'], queryFn: getAccounts });
+  const accountCount = accountsData?.accounts.length ?? 0;
 
   const { data: settings, isLoading, isError, error } = useQuery({
     queryKey: ['settings'],
@@ -251,6 +254,14 @@ export default function Settings() {
 
       {/* Snowflake Connection */}
       <Section title="Snowflake Connection" icon={<Database size={16} />}>
+        {accountCount > 1 && (
+          <p className="mb-4 rounded-lg border border-frost-500/20 bg-frost-500/10 px-3 py-2 text-xs text-frost-300">
+            This install watches {accountCount} Snowflake accounts. Each account&apos;s own
+            connection lives in the accounts list in config.yaml; the fields here are the shared
+            defaults every account inherits. Test connection checks the account picked in the
+            sidebar.
+          </p>
+        )}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Field label="Account">
             <input

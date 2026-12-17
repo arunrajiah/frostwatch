@@ -3,6 +3,7 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException, Request
 
 from frostwatch.api.models import SchedulerJob
+from frostwatch.core.accounts import request_config
 from frostwatch.core.scheduler import get_jobs_info
 
 router = APIRouter()
@@ -35,10 +36,12 @@ async def trigger_scheduler(request: Request) -> dict:
     import asyncio
 
     from frostwatch.api.routes.sync import run_sync
+    from frostwatch.core.db import active_account
     from frostwatch.snowflake.client import SnowflakeClient
 
-    config = request.app.state.config
+    config = request_config(request)
     client = SnowflakeClient(config)
+    account = active_account()
 
-    asyncio.create_task(run_sync(config, client))
-    return {"status": "triggered"}
+    asyncio.create_task(run_sync(config, client, request.app.state.llm_provider, account))
+    return {"status": "triggered", "account": account}

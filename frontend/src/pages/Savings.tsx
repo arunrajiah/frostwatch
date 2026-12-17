@@ -15,7 +15,13 @@ import {
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip } from 'recharts';
 import { format, formatDistanceToNow, parseISO } from 'date-fns';
 import clsx from 'clsx';
-import { explainAdvisor, getAdvisor, getAdvisorHistory, runAdvisor } from '../api/client';
+import {
+  explainAdvisor,
+  getAdvisor,
+  getAdvisorHistory,
+  runAdvisor,
+  withAccount,
+} from '../api/client';
 import type { AdvisorFinding } from '../api/client';
 
 const SEVERITY_STYLES: Record<string, string> = {
@@ -185,7 +191,7 @@ export default function Savings() {
         <div className="flex gap-2">
           {data?.generated_at && (
             <a
-              href="/api/advisor/report.html"
+              href={withAccount('/api/advisor/report.html')}
               target="_blank"
               rel="noreferrer"
               className="flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-600 text-sm text-gray-200 hover:bg-gray-800"

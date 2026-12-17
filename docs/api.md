@@ -2,6 +2,24 @@
 
 FrostWatch exposes a REST API at `/api`. The interactive Swagger UI is available at `http://localhost:8000/docs`.
 
+## Choosing an account
+
+When FrostWatch watches several Snowflake accounts, pick one per request with the
+`X-FrostWatch-Account: <name>` header or an `?account=<name>` query parameter.
+Without either, the first configured account is used; an unknown name returns
+`404`. See [Several Snowflake accounts](multi-account.md).
+
+### `GET /api/accounts`
+
+Every configured account with its label, Snowflake identifier, 7 and 30 day
+credits and cost, open anomalies, latest Savings Advisor total and last sync,
+plus combined totals. Ignores the account header.
+
+### `POST /api/accounts/sync`
+
+Start a sync of every account that has a Snowflake connection, one after
+another. Returns `409` if one of them is already syncing.
+
 ## Dashboard
 
 ### `GET /api/dashboard`
