@@ -211,7 +211,7 @@ export default function Users() {
 
   function Th({ k, label, right = true }: { k: SortKey; label: string; right?: boolean }) {
     return (
-      <th className={clsx('px-4 py-3 font-medium', right && 'text-right')}>
+      <th className={clsx('px-4 py-3 font-medium', right ? 'text-right' : 'text-left')}>
         <button onClick={() => sortBy(k)} className="inline-flex items-center gap-1 hover:text-gray-200">
           {label}
           {sort.key === k && (sort.desc ? <ArrowDown size={12} /> : <ArrowUp size={12} />)}
@@ -349,9 +349,9 @@ export default function Users() {
                     <th className="px-4 py-3 font-medium text-right">Share</th>
                     <Th k="query_count" label="Queries" />
                     <Th k="execution_hours" label="Run time" />
-                    <th className="px-4 py-3 font-medium">Top warehouse</th>
+                    <th className="px-4 py-3 font-medium text-left">Top warehouse</th>
                     {data.has_previous_period && <Th k="change_pct" label={`vs prior ${days}d`} />}
-                    <th className="px-4 py-3 font-medium">Budget</th>
+                    <th className="px-4 py-3 font-medium text-left">Budget</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-700/60">
