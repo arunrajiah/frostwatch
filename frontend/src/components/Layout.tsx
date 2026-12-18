@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -13,9 +13,16 @@ import {
   ChevronRight,
   Package,
   PiggyBank,
+  Layers,
 } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { triggerSync, getSyncStatus } from '../api/client';
+import {
+  triggerSync,
+  getSyncStatus,
+  getAccounts,
+  getSelectedAccount,
+  setSelectedAccount,
+} from '../api/client';
 import { formatDistanceToNow } from 'date-fns';
 import clsx from 'clsx';
 
@@ -36,7 +43,37 @@ interface LayoutProps {
 
 export default function Layout({ children }: LayoutProps) {
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
+  const [account, setAccount] = useState<string | null>(getSelectedAccount());
   const queryClient = useQueryClient();
+
+  const { data: accountsData } = useQuery({
+    queryKey: ['accounts'],
+    queryFn: getAccounts,
+    refetchInterval: 60_000,
+  });
+  const accounts = accountsData?.accounts ?? [];
+  const multiAccount = accounts.length > 1;
+
+  function switchAccount(name: string | null) {
+    setSelectedAccount(name);
+    setAccount(name);
+    // Every cached page belongs to the old account: drop it all and refetch.
+    queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'accounts' });
+    queryClient.invalidateQueries();
+  }
+
+  // Forget an account that was removed from config.yaml since it was picked.
+  useEffect(() => {
+    if (account && accountsData && !accounts.some((a) => a.name === account)) {
+      switchAccount(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accountsData, account]);
+
+  const activeAccount = account ?? accountsData?.default_account ?? null;
+  const visibleNav = multiAccount
+    ? [{ to: '/accounts', icon: Layers, label: 'All accounts' }, ...navItems]
+    : navItems;
 
   const { data: syncStatus } = useQuery({
     queryKey: ['syncStatus'],
@@ -77,9 +114,33 @@ export default function Layout({ children }: LayoutProps) {
           </div>
         </div>
 
+        {/* Account switcher */}
+        {multiAccount && (
+          <div className="px-3 pt-4">
+            <label
+              htmlFor="account-switcher"
+              className="block px-1 pb-1.5 text-xs font-medium uppercase tracking-wider text-gray-500"
+            >
+              Snowflake account
+            </label>
+            <select
+              id="account-switcher"
+              value={activeAccount ?? ''}
+              onChange={(e) => switchAccount(e.target.value)}
+              className="w-full rounded-lg border border-gray-700 bg-gray-900 px-3 py-2 text-sm text-gray-100 focus:border-frost-500 focus:outline-none"
+            >
+              {accounts.map((a) => (
+                <option key={a.name} value={a.name}>
+                  {a.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
         {/* Navigation */}
         <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-          {navItems.map(({ to, icon: Icon, label }) => (
+          {visibleNav.map(({ to, icon: Icon, label }) => (
             <NavLink
               key={to}
               to={to}

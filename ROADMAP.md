@@ -84,7 +84,7 @@ Make the first win take one minute instead of one afternoon.
 
 Useful for platform teams managing multiple Snowflake accounts.
 
-- [ ] Multi-account support (one FrostWatch instance, N accounts)
+- [x] Multi-account support (one FrostWatch instance, N accounts, with an account switcher and an All accounts view) (v0.6.0)
 - [ ] Per-user cost attribution dashboard
 - [ ] Team/cost-center tagging via configurable role or tag mapping
 - [ ] Weekly cost digest per team, sent to different Slack channels

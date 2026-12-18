@@ -29,12 +29,28 @@ def create_scheduler(config: FrostWatchConfig, app_state: Any) -> AsyncIOSchedul
 
     async def sync_job() -> None:
         from frostwatch.api.routes.sync import run_sync
+        from frostwatch.core.accounts import list_accounts
         from frostwatch.snowflake.client import SnowflakeClient
 
-        client = SnowflakeClient(app_state.config)
-        await run_sync(app_state.config, client, app_state.llm_provider)
+        for acct in list_accounts(app_state.config):
+            if not acct.snowflake_account:
+                continue
+            client = SnowflakeClient(acct.config)
+            await run_sync(acct.config, client, app_state.llm_provider, acct.name)
 
     async def report_job() -> None:
+        from frostwatch.core.accounts import list_accounts
+
+        accounts = list_accounts(app_state.config)
+        for acct in accounts:
+            if not acct.snowflake_account:
+                continue
+            label = acct.label if len(accounts) > 1 else None
+            await _report_for_account(acct.config, acct.name, label)
+
+    async def _report_for_account(
+        current_config: FrostWatchConfig, account: str, label: str | None
+    ) -> None:
         from datetime import datetime, timedelta
 
         from sqlalchemy import select
@@ -45,28 +61,29 @@ def create_scheduler(config: FrostWatchConfig, app_state: Any) -> AsyncIOSchedul
         from frostwatch.analysis.cost import compute_cost_breakdown
         from frostwatch.analysis.recommendations import generate_report
         from frostwatch.api.routes.sync import run_sync
+        from frostwatch.core.accounts import use_account
         from frostwatch.core.db import CachedQuery, CachedWarehouseMetric, get_db
         from frostwatch.snowflake.client import SnowflakeClient
 
-        current_config = app_state.config
         client = SnowflakeClient(current_config)
-        await run_sync(current_config, client)
+        await run_sync(current_config, client, account=account)
 
         cutoff = datetime.now(UTC) - timedelta(days=7)
-        async with get_db() as session:
-            q_result = await session.execute(
-                select(CachedQuery).where(CachedQuery.start_time >= cutoff)
-            )
-            queries = [
-                {c.name: getattr(row, c.name) for c in CachedQuery.__table__.columns}
-                for row in q_result.scalars().all()
-            ]
+        with use_account(account):
+            async with get_db() as session:
+                q_result = await session.execute(
+                    select(CachedQuery).where(CachedQuery.start_time >= cutoff)
+                )
+                queries = [
+                    {c.name: getattr(row, c.name) for c in CachedQuery.__table__.columns}
+                    for row in q_result.scalars().all()
+                ]
 
-            wm_result = await session.execute(select(CachedWarehouseMetric))
-            warehouse_metrics = [
-                {c.name: getattr(row, c.name) for c in CachedWarehouseMetric.__table__.columns}
-                for row in wm_result.scalars().all()
-            ]
+                wm_result = await session.execute(select(CachedWarehouseMetric))
+                warehouse_metrics = [
+                    {c.name: getattr(row, c.name) for c in CachedWarehouseMetric.__table__.columns}
+                    for row in wm_result.scalars().all()
+                ]
 
         cost_breakdown = compute_cost_breakdown(
             queries, warehouse_metrics, current_config.credits_per_dollar
@@ -77,6 +94,8 @@ def create_scheduler(config: FrostWatchConfig, app_state: Any) -> AsyncIOSchedul
         report_text = await generate_report(
             llm, queries, [a.model_dump() for a in anomalies], cost_breakdown, period_days=7
         )
+        if label:
+            report_text = f"Account: {label}\n\n{report_text}"
 
         cost_summary = {
             "total_credits_7d": cost_breakdown.total_credits,

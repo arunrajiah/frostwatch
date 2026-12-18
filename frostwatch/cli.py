@@ -43,29 +43,76 @@ def serve(
 
 
 @app.command()
-def sync() -> None:
+def sync(
+    account: str = typer.Option(
+        "", "--account", "-a", help="Sync only this configured account (default: all)"
+    ),
+) -> None:
     """Run a one-off Snowflake data sync (no server required)."""
     from frostwatch.api.routes.sync import run_sync
+    from frostwatch.core.accounts import get_account, list_accounts
     from frostwatch.core.config import load_config
     from frostwatch.core.db import init_db
     from frostwatch.snowflake.client import SnowflakeClient
 
-    async def _run():
-        config = load_config()
-        await init_db(config.db_path)
-        client = SnowflakeClient(config)
+    config = load_config()
+    try:
+        accounts = [get_account(config, account)] if account else list_accounts(config)
+    except KeyError as exc:
+        console.print(f"[red]{exc.args[0]}[/red]")
+        raise typer.Exit(code=1) from exc
+    many = len(accounts) > 1
 
-        console.print("[bold]Testing Snowflake connection...[/bold]")
-        ok = await client.test_connection()
-        if not ok:
-            console.print("[red]Failed to connect to Snowflake. Check your config.[/red]")
+    async def _run() -> None:
+        failed = False
+        for acct in accounts:
+            prefix = f"[bold]{acct.label}[/bold]: " if many else ""
+            await init_db(acct.db_path, acct.name)
+            client = SnowflakeClient(acct.config)
+
+            console.print(f"{prefix}[bold]Testing Snowflake connection...[/bold]")
+            ok = await client.test_connection()
+            if not ok:
+                console.print(
+                    f"{prefix}[red]Failed to connect to Snowflake. Check your config.[/red]"
+                )
+                failed = True
+                continue
+
+            console.print(f"{prefix}[green]Connected.[/green] Running sync...")
+            await run_sync(acct.config, client, account=acct.name)
+            console.print(f"{prefix}[green]Sync complete.[/green]")
+        if failed:
             raise typer.Exit(code=1)
 
-        console.print("[green]Connected.[/green] Running sync...")
-        await run_sync(config, client)
-        console.print("[green]Sync complete.[/green]")
-
     asyncio.run(_run())
+
+
+@app.command("accounts")
+def accounts_cmd() -> None:
+    """List the Snowflake accounts this install watches."""
+    from frostwatch.core.accounts import list_accounts
+    from frostwatch.core.config import load_config
+
+    config = load_config()
+    table = Table(title="Snowflake accounts", show_header=True, header_style="bold cyan")
+    table.add_column("Name")
+    table.add_column("Label")
+    table.add_column("Snowflake account")
+    table.add_column("Database", style="dim")
+    for acct in list_accounts(config):
+        table.add_row(
+            acct.name,
+            acct.label,
+            acct.snowflake_account or "[yellow]not set[/yellow]",
+            str(acct.db_path),
+        )
+    console.print(table)
+    if not config.accounts:
+        console.print(
+            "[dim]Single-account mode. Add an accounts: list to config.yaml to watch more "
+            "(see docs/multi-account.md).[/dim]"
+        )
 
 
 @config_app.command("init")
@@ -182,6 +229,7 @@ def demo(
     if not skip_seed:
         demo_db.unlink(missing_ok=True)
     os.environ["FROSTWATCH_DB_PATH"] = str(demo_db)  # picked up by the API's load_config()
+    os.environ["FROSTWATCH_ACCOUNTS"] = "[]"  # demo is always one synthetic account
 
     async def _seed_and_serve() -> None:
         config = FrostWatchConfig()  # defaults — no Snowflake creds required
@@ -245,6 +293,9 @@ def audit(
         "--explain",
         help="Add a plain-English summary of the top findings, written by your configured LLM",
     ),
+    use: str = typer.Option(
+        "", "--use", help="Audit one of the accounts configured in config.yaml, by name"
+    ),
 ) -> None:
     """Find Snowflake savings in about a minute. No server, no LLM, read-only.
 
@@ -257,6 +308,14 @@ def audit(
     output = Path(output_path)
     fmt = {".md": "md", ".markdown": "md", ".json": "json"}.get(output.suffix.lower(), "html")
     config = load_config()
+    if use:
+        from frostwatch.core.accounts import account_config
+
+        try:
+            config = account_config(config, use)
+        except KeyError as exc:
+            console.print(f"[red]{exc.args[0]}[/red]")
+            raise typer.Exit(1) from exc
     if price:
         config.credits_per_dollar = price
     if storage_price:

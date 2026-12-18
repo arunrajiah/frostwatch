@@ -11,6 +11,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from frostwatch.analysis.anomaly import detect_anomalies
 from frostwatch.api.limiter import limiter
 from frostwatch.api.models import SyncStatus
+from frostwatch.core.accounts import request_config, use_account
 from frostwatch.core.db import (
     AnomalyRecord,
     CachedQuery,
@@ -18,6 +19,7 @@ from frostwatch.core.db import (
     DbtModelThresholdAlert,
     ResourceMonitor,
     SyncRun,
+    active_account,
     get_db,
 )
 from frostwatch.snowflake.queries import (
@@ -28,13 +30,26 @@ from frostwatch.snowflake.queries import (
 
 router = APIRouter()
 
-_sync_running: bool = False
+# Accounts with a sync in progress (one sync per account at a time).
+_running_accounts: set[str] = set()
 
 
-async def run_sync(config, snowflake_client, llm_provider=None) -> None:
-    global _sync_running
-    _sync_running = True
+def sync_running(account: str | None = None) -> bool:
+    return (account or active_account()) in _running_accounts
 
+
+async def run_sync(config, snowflake_client, llm_provider=None, account: str | None = None) -> None:
+    """Sync one account. ``config`` must be that account's effective config."""
+    with use_account(account) if account else contextlib.nullcontext():
+        name = active_account()
+        _running_accounts.add(name)
+        try:
+            await _run_sync(config, snowflake_client, llm_provider)
+        finally:
+            _running_accounts.discard(name)
+
+
+async def _run_sync(config, snowflake_client, llm_provider=None) -> None:
     now = datetime.now(UTC)
     sync_run_id: int | None = None
 
@@ -257,8 +272,6 @@ async def run_sync(config, snowflake_client, llm_provider=None) -> None:
                     run.finished_at = datetime.now(UTC)
                     run.error_message = str(exc)
         raise
-    finally:
-        _sync_running = False
 
 
 async def _check_dbt_thresholds(threshold: float, now: datetime) -> None:
@@ -341,23 +354,21 @@ def _to_float(value) -> float | None:
 @router.post("/sync")
 @limiter.limit("10/minute")
 async def start_sync(request: Request, background_tasks: BackgroundTasks) -> dict:
-    global _sync_running
-    if _sync_running:
+    account = active_account()
+    if sync_running(account):
         raise HTTPException(status_code=409, detail="Sync already in progress")
 
     from frostwatch.snowflake.client import SnowflakeClient
 
-    config = request.app.state.config
+    config = request_config(request)
     client = SnowflakeClient(config)
     llm = request.app.state.llm_provider
-    background_tasks.add_task(run_sync, config, client, llm)
-    return {"status": "started"}
+    background_tasks.add_task(run_sync, config, client, llm, account)
+    return {"status": "started", "account": account}
 
 
 @router.get("/sync/status", response_model=SyncStatus)
 async def get_sync_status() -> SyncStatus:
-    global _sync_running
-
     try:
         async with get_db() as session:
             result = await session.execute(
@@ -373,7 +384,7 @@ async def get_sync_status() -> SyncStatus:
                 rows_synced=None,
             )
 
-        if _sync_running:
+        if sync_running():
             status = "running"
         elif last_run.status == "error":
             status = "error"

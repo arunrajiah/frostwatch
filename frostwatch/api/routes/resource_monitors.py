@@ -23,6 +23,7 @@ from frostwatch.api.models import (
     ProximityAlertRecord,
     ResourceMonitorRecord,
 )
+from frostwatch.core.accounts import request_config
 from frostwatch.core.db import CachedQuery, CachedWarehouseMetric, ResourceMonitor, get_db
 
 router = APIRouter()
@@ -90,7 +91,7 @@ async def get_monitor_recommendations(
     to flag under- or over-sized quotas.
     """
     try:
-        config = request.app.state.config
+        config = request_config(request)
 
         async with get_db() as session:
             wm_result = await session.execute(select(CachedWarehouseMetric))
@@ -131,7 +132,7 @@ async def generate_sql_for_warehouse(
     explain each clause and include the supporting statistics.
     """
     try:
-        config = request.app.state.config
+        config = request_config(request)
 
         async with get_db() as session:
             wm_result = await session.execute(select(CachedWarehouseMetric))
@@ -230,7 +231,7 @@ async def get_budget_usage(
     unbudgeted users/roles that had spend in the period.
     """
     try:
-        config = request.app.state.config
+        config = request_config(request)
         user_budgets: dict[str, float] = config.user_credit_budgets or {}
         role_budgets: dict[str, float] = config.role_credit_budgets or {}
 

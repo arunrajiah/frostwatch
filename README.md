@@ -68,7 +68,7 @@ frostwatch demo        # full UI with 35 days of synthetic data, no Snowflake ne
 - **Read-only.** FrostWatch recommends and generates SQL; it never changes your warehouses on its own.
 - **Auditable.** Every query it runs against `ACCOUNT_USAGE` is in this repo.
 
-**When to pick something else:** if you need multi-account rollups today (FrostWatch is single-account until v0.6) or automatic warehouse tuning, a paid tool fits better. If you only want spike alerts on one account, Snowflake's built-in tools are enough.
+**When to pick something else:** if you need automatic warehouse tuning or per-team chargeback today, a paid tool fits better. If you only want spike alerts on one account, Snowflake's built-in tools are enough.
 
 *Comparison based on public docs as of October 2026. Spot something out of date? Open an issue.*
 
@@ -101,6 +101,8 @@ frostwatch demo        # full UI with 35 days of synthetic data, no Snowflake ne
 - **Cost forecasting**: per-warehouse credit projections for the next 1 to 30 days
 - **Alerts** when a warehouse approaches its resource monitor limit
 - **Weekly digests** delivered to Slack or email
+
+**Several accounts, one install:** watch prod, dev and every region from one FrostWatch, with an account switcher and an All accounts view. [Docs](https://arunrajiah.github.io/frostwatch/multi-account/)
 
 **Use it your way:** dark-themed web UI (no BI tool required), a REST API at `/api/*`, and a CLI for sync, config, and server management.
 
@@ -177,7 +179,7 @@ credits_per_dollar: 3.0              # adjust for your Snowflake contract rate
 snowflake_query_limit: 500           # queries fetched per sync
 ```
 
-See [`frostwatch.yaml.example`](frostwatch.yaml.example) for the full reference.
+See [`frostwatch.yaml.example`](frostwatch.yaml.example) for the full reference. To watch more than one Snowflake account, add an `accounts:` list ([docs](docs/multi-account.md)).
 
 ## Snowflake permissions
 
@@ -225,7 +227,8 @@ frostwatch audit -o a.md     Markdown report (Slack, GitHub issues); .json also 
 frostwatch demo              Seed synthetic data and start server - no Snowflake needed
 frostwatch serve             Start the web server (default: http://localhost:8000)
 frostwatch serve --reload    Start with auto-reload for development
-frostwatch sync              Run a one-off Snowflake sync
+frostwatch sync              Run a one-off Snowflake sync (every account, or --account NAME)
+frostwatch accounts          List the Snowflake accounts this install watches
 frostwatch config init       Create ~/.frostwatch/config.yaml from the example
 frostwatch config show       Print current config (secrets masked)
 frostwatch version           Print version
@@ -297,7 +300,7 @@ FrostWatch is free, MIT-licensed, self-hosted, and solo-maintained. It runs on y
 
 **Sponsorship currently funds:**
 
-- Multi-account support (currently single-account; tracked in [ROADMAP.md](ROADMAP.md))
+- Team and cost-centre mapping, with a digest per team (tracked in [ROADMAP.md](ROADMAP.md))
 - Snowflake-native scheduled task migration helpers
 - Expanded forecasting models beyond linear regression (seasonality, change-point detection)
 - Direct integrations with PagerDuty / Opsgenie for real-time alerts

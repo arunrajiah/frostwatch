@@ -31,6 +31,7 @@ from frostwatch.api.models import (
     DbtModelMetadataRecord,
     DbtThresholdAlertRecord,
 )
+from frostwatch.core.accounts import request_config
 from frostwatch.core.db import (
     CachedQuery,
     DbtCloudRun,
@@ -51,7 +52,7 @@ async def get_dbt_breakdown(
     days: int = Query(default=30, ge=1, le=365),
 ) -> list[DbtModelAgg]:
     """Return credit and performance breakdown by dbt model name."""
-    config = request.app.state.config
+    config = request_config(request)
     credits_per_dollar: float = config.credits_per_dollar
     cutoff = datetime.now(UTC) - timedelta(days=days)
 
@@ -144,7 +145,7 @@ async def get_dbt_jobs(
     days: int = Query(30, ge=1, le=90),
 ) -> list[DbtJobCostRecord]:
     """Return credit and performance breakdown by dbt Cloud job."""
-    config = request.app.state.config
+    config = request_config(request)
     credits_per_dollar: float = config.credits_per_dollar
     cutoff = datetime.now(UTC) - timedelta(days=days)
 
@@ -212,7 +213,7 @@ async def get_dbt_environments(
     days: int = Query(30, ge=1, le=90),
 ) -> list[DbtEnvironmentCostRecord]:
     """Return credit breakdown by dbt Cloud environment."""
-    config = request.app.state.config
+    config = request_config(request)
     credits_per_dollar: float = config.credits_per_dollar
     cutoff = datetime.now(UTC) - timedelta(days=days)
 
@@ -324,7 +325,7 @@ async def sync_dbt_cloud(request: Request) -> DbtCloudSyncResponse:
 
     Requires ``dbt_cloud_account_id`` and ``dbt_cloud_api_token`` in config.
     """
-    config = request.app.state.config
+    config = request_config(request)
     account_id: str = getattr(config, "dbt_cloud_account_id", "")
     api_token_obj = getattr(config, "dbt_cloud_api_token", None)
     api_token: str = api_token_obj.get_secret_value() if api_token_obj else ""
