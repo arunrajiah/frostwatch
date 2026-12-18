@@ -42,6 +42,7 @@ nav:
     - Quick Audit SQL (no install): quick-audit-sql.md
     - Cost optimization checklist: snowflake-cost-optimization.md
   - Features:
+    - Cost per user: user-costs.md
     - Query Insights: insights.md
     - dbt Integration: dbt.md
     - dbt Cloud: dbt-cloud.md

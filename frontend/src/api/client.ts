@@ -338,3 +338,69 @@ export const getAccounts = (): Promise<AccountsOverview> =>
 
 export const syncAllAccounts = (): Promise<{ status: string; accounts: string[] }> =>
   request<{ status: string; accounts: string[] }>('/accounts/sync', { method: 'POST' });
+
+// ─── Users (per-user cost attribution) ───────────────────────────────────────
+
+export type AttributionMethod = 'attributed' | 'estimated' | 'mixed' | 'none';
+
+export interface UserCost {
+  user_name: string;
+  credits: number;
+  compute_credits: number;
+  cloud_services_credits: number;
+  cost_usd: number;
+  pct_of_total: number;
+  query_count: number;
+  execution_hours: number;
+  top_warehouse: string | null;
+  previous_credits: number | null;
+  change_pct: number | null;
+  daily_budget: number | null;
+  period_budget: number | null;
+  pct_of_budget: number | null;
+  over_budget: boolean;
+}
+
+export interface UserCostSummary {
+  days: number;
+  start_date: string;
+  end_date: string;
+  method: AttributionMethod;
+  total_credits: number;
+  total_cost_usd: number;
+  idle_credits: number;
+  idle_cost_usd: number;
+  user_count: number;
+  has_previous_period: boolean;
+  users: UserCost[];
+  series_users: string[];
+  daily: { date: string; credits: Record<string, number> }[];
+}
+
+export interface UserDetail {
+  user_name: string;
+  days: number;
+  method: AttributionMethod;
+  credits: number;
+  cost_usd: number;
+  query_count: number;
+  by_warehouse: {
+    warehouse_name: string;
+    credits: number;
+    cost_usd: number;
+    query_count: number;
+    pct_of_user: number;
+  }[];
+  daily: {
+    date: string;
+    compute_credits: number;
+    cloud_services_credits: number;
+    query_count: number;
+  }[];
+}
+
+export const getUserCosts = (days = 30): Promise<UserCostSummary> =>
+  request<UserCostSummary>(`/users?days=${days}`);
+
+export const getUserDetail = (name: string, days = 30): Promise<UserDetail> =>
+  request<UserDetail>(`/users/detail?${new URLSearchParams({ name, days: String(days) })}`);
