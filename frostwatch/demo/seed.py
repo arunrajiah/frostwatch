@@ -46,6 +46,16 @@ USERS = [
 
 ROLES = ["ANALYST", "TRANSFORMER", "REPORTER", "DATA_SCIENTIST", "SYSADMIN"]
 
+# Role each demo user's queries run under (for role budgets).
+USER_ROLE = {
+    "ANALYST_ALICE": "ANALYST",
+    "ENGINEER_BOB": "SYSADMIN",
+    "DATA_CARLOS": "REPORTER",
+    "SCIENTIST_DANA": "DATA_SCIENTIST",
+    "LOADER_SVC": "SYSADMIN",
+    "DBT_SVC": "TRANSFORMER",
+}
+
 # Who runs what on each warehouse (share of attributed compute), for the Users page.
 USER_MIX = {
     "COMPUTE_WH": {
@@ -171,6 +181,26 @@ async def _seed_user_usage(metered: dict[tuple[str, date], float], synced_at: da
                 "synced_at": synced_at,
             }
         )
+    role_rows: dict[tuple[str, str, str], dict] = {}
+    for row in rows:
+        key = (USER_ROLE[row["user_name"]], row["warehouse_name"], row["date"])
+        agg = role_rows.setdefault(
+            key,
+            {
+                "role_name": key[0],
+                "warehouse_name": key[1],
+                "date": key[2],
+                "query_count": 0,
+                "execution_time_ms": 0.0,
+                "cloud_services_credits": 0.0,
+                "attributed_credits": 0.0,
+                "synced_at": synced_at,
+            },
+        )
+        for col in ("query_count", "execution_time_ms", "cloud_services_credits"):
+            agg[col] += row[col]
+        agg["attributed_credits"] += row["attributed_credits"]
+
     async with get_db() as session:
         for row in rows:
             await session.execute(
@@ -182,6 +212,17 @@ async def _seed_user_usage(metered: dict[tuple[str, date], float], synced_at: da
                     ":execution_time_ms, :cloud_services_credits, :attributed_credits, :synced_at)"
                 ),
                 row,
+            )
+        for role_row in role_rows.values():
+            await session.execute(
+                text(
+                    "INSERT OR REPLACE INTO cached_role_usage "
+                    "(role_name, warehouse_name, date, query_count, execution_time_ms, "
+                    "cloud_services_credits, attributed_credits, synced_at) "
+                    "VALUES (:role_name, :warehouse_name, :date, :query_count, "
+                    ":execution_time_ms, :cloud_services_credits, :attributed_credits, :synced_at)"
+                ),
+                role_row,
             )
 
 

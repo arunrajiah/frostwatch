@@ -103,6 +103,29 @@ class CachedUserUsage(Base):
     synced_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
 
 
+class CachedRoleUsage(Base):
+    """Per-role, per-warehouse, per-day query activity, for role budgets.
+
+    Same shape as CachedUserUsage. QUERY_ATTRIBUTION_HISTORY has no role column,
+    so ``attributed_credits`` comes from joining it to QUERY_HISTORY on query_id.
+    """
+
+    __tablename__ = "cached_role_usage"
+    __table_args__ = (
+        UniqueConstraint("role_name", "warehouse_name", "date", name="uq_role_wh_date"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    role_name: Mapped[str] = mapped_column(String(256), nullable=False, index=True)
+    warehouse_name: Mapped[str] = mapped_column(String(256), nullable=False, default="")
+    date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    query_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    execution_time_ms: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    cloud_services_credits: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    attributed_credits: Mapped[float | None] = mapped_column(Float, nullable=True)
+    synced_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
 class AnomalyRecord(Base):
     __tablename__ = "anomalies"
 

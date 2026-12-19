@@ -14,6 +14,7 @@ from frostwatch.analysis.resource_monitors import (
     generate_monitor_sql,
     recommend_monitors,
 )
+from frostwatch.analysis.user_costs import credits_by_name
 from frostwatch.api.limiter import limiter
 from frostwatch.api.models import (
     BudgetSummary,
@@ -24,9 +25,19 @@ from frostwatch.api.models import (
     ResourceMonitorRecord,
 )
 from frostwatch.core.accounts import request_config
-from frostwatch.core.db import CachedQuery, CachedWarehouseMetric, ResourceMonitor, get_db
+from frostwatch.core.db import (
+    CachedRoleUsage,
+    CachedUserUsage,
+    CachedWarehouseMetric,
+    ResourceMonitor,
+    get_db,
+)
 
 router = APIRouter()
+
+
+def _row_dict(row) -> dict:
+    return {c.name: getattr(row, c.name) for c in row.__table__.columns}
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -227,26 +238,40 @@ async def get_budget_usage(
     """Return per-user and per-role credit spend vs configured daily budgets.
 
     Budgets are configured in ``user_credit_budgets`` and ``role_credit_budgets``
-    in your FrostWatch config. Returns all budgeted entities plus any
-    unbudgeted users/roles that had spend in the period.
+    in your FrostWatch config. Spend is warehouse compute plus cloud services,
+    attributed as on the Users page (see analysis.user_costs). Returns all
+    budgeted entities plus any unbudgeted users/roles that had spend in the period.
     """
     try:
         config = request_config(request)
         user_budgets: dict[str, float] = config.user_credit_budgets or {}
         role_budgets: dict[str, float] = config.role_credit_budgets or {}
 
-        cutoff = datetime.now(UTC) - timedelta(days=days)
+        # Daily rows: the window is the last ``days`` days, today included.
+        end = datetime.now(UTC).date()
+        start = end - timedelta(days=days - 1)
 
         async with get_db() as session:
-            result = await session.execute(
-                select(CachedQuery).where(CachedQuery.start_time >= cutoff)
+            user_rows = await session.execute(
+                select(CachedUserUsage).where(CachedUserUsage.date >= start)
             )
-            queries = [
-                {c.name: getattr(row, c.name) for c in CachedQuery.__table__.columns}
-                for row in result.scalars().all()
-            ]
+            role_rows = await session.execute(
+                select(CachedRoleUsage).where(CachedRoleUsage.date >= start)
+            )
+            metric_rows = await session.execute(
+                select(CachedWarehouseMetric).where(CachedWarehouseMetric.date >= start)
+            )
+            user_usage = [_row_dict(r) for r in user_rows.scalars().all()]
+            role_usage = [_row_dict(r) for r in role_rows.scalars().all()]
+            metrics = [_row_dict(m) for m in metric_rows.scalars().all()]
 
-        usage = compute_budget_usage(queries, user_budgets, role_budgets, days=days)
+        usage = compute_budget_usage(
+            credits_by_name(user_usage, metrics, "user_name", start, end),
+            credits_by_name(role_usage, metrics, "role_name", start, end),
+            user_budgets,
+            role_budgets,
+            days=days,
+        )
 
         def _to_records(rows: list[dict]) -> list[BudgetUsageRecord]:
             return [BudgetUsageRecord(**r) for r in rows]

@@ -6,13 +6,21 @@ from datetime import UTC, datetime, timedelta
 from fastapi import APIRouter, HTTPException, Request
 from sqlalchemy import desc, select
 
+from frostwatch.analysis.user_costs import credits_by_name
 from frostwatch.api.models import (
     AnomalyResponse,
     CostBreakdownItem,
     DashboardSummary,
 )
 from frostwatch.core.accounts import request_config
-from frostwatch.core.db import AnomalyRecord, CachedQuery, CachedWarehouseMetric, SyncRun, get_db
+from frostwatch.core.db import (
+    AnomalyRecord,
+    CachedQuery,
+    CachedUserUsage,
+    CachedWarehouseMetric,
+    SyncRun,
+    get_db,
+)
 
 router = APIRouter()
 
@@ -42,6 +50,16 @@ async def get_dashboard(request: Request) -> DashboardSummary:
                 select(CachedWarehouseMetric).where(CachedWarehouseMetric.date >= cutoff_7d.date())
             )
             metrics_7d = wm7_result.scalars().all()
+
+            uu_result = await session.execute(
+                select(CachedUserUsage).where(
+                    CachedUserUsage.date >= now.date() - timedelta(days=6)
+                )
+            )
+            user_usage_7d = [
+                {c.name: getattr(row, c.name) for c in CachedUserUsage.__table__.columns}
+                for row in uu_result.scalars().all()
+            ]
 
             anomaly_result = await session.execute(
                 select(AnomalyRecord)
@@ -81,10 +99,18 @@ async def get_dashboard(request: Request) -> DashboardSummary:
             for name, credits in sorted(wh_credits.items(), key=lambda x: -x[1])[:5]
         ]
 
-        user_credits: dict[str, float] = defaultdict(float)
-        for q in queries_7d:
-            user = q.user_name or "UNKNOWN"
-            user_credits[user] += float(q.credits_used or 0)
+        # Same attribution as the Users page: warehouse compute + cloud services.
+        today = now.date()
+        user_credits = credits_by_name(
+            user_usage_7d,
+            [
+                {"warehouse_name": m.warehouse_name, "date": m.date, "credits_used": m.credits_used}
+                for m in metrics_7d
+            ],
+            "user_name",
+            today - timedelta(days=6),
+            today,
+        )
 
         user_total = sum(user_credits.values()) or 1.0
         top_users = [

@@ -172,6 +172,29 @@ def attribute_compute(
     return compute, idle, mode
 
 
+def credits_by_name(
+    usage: list[dict],
+    warehouse_metrics: list[dict],
+    name_col: str,
+    start: date,
+    end: date,
+) -> dict[str, float]:
+    """Compute plus cloud services credits per user or role, from ``start`` to ``end`` inclusive.
+
+    ``usage`` rows are CachedUserUsage (``name_col="user_name"``) or CachedRoleUsage
+    (``name_col="role_name"``) dicts. Idle warehouse time is not included.
+    """
+    compute, _, _ = attribute_compute(usage, warehouse_metrics)
+    totals: dict[str, float] = defaultdict(float)
+    for i, row in enumerate(usage):
+        d = _as_date(row.get("date"))
+        name = str(row.get(name_col) or "")
+        if d is None or not name or not (start <= d <= end):
+            continue
+        totals[name] += compute[i] + _f(row.get("cloud_services_credits"))
+    return dict(totals)
+
+
 def _method(modes: set[str]) -> Method:
     if modes == {"attributed"}:
         return "attributed"
