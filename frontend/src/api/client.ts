@@ -404,3 +404,50 @@ export const getUserCosts = (days = 30): Promise<UserCostSummary> =>
 
 export const getUserDetail = (name: string, days = 30): Promise<UserDetail> =>
   request<UserDetail>(`/users/detail?${new URLSearchParams({ name, days: String(days) })}`);
+
+export interface TeamMember {
+  user_name: string;
+  credits: number;
+  cost_usd: number;
+  pct_of_team: number;
+}
+
+export interface TeamCost {
+  name: string;
+  configured: boolean;
+  credits: number;
+  compute_credits: number;
+  cloud_services_credits: number;
+  cost_usd: number;
+  pct_of_total: number;
+  query_count: number;
+  previous_credits: number | null;
+  change_pct: number | null;
+  daily_budget: number | null;
+  period_budget: number | null;
+  pct_of_budget: number | null;
+  over_budget: boolean;
+  member_count: number;
+  members: TeamMember[];
+}
+
+export interface TeamCostSummary {
+  days: number;
+  start_date: string;
+  end_date: string;
+  configured: boolean;
+  method: AttributionMethod;
+  total_credits: number;
+  total_cost_usd: number;
+  unassigned_credits: number;
+  unassigned_cost_usd: number;
+  idle_credits: number;
+  idle_cost_usd: number;
+  has_previous_period: boolean;
+  teams: TeamCost[];
+  series_teams: string[];
+  daily: { date: string; credits: Record<string, number> }[];
+}
+
+export const getTeamCosts = (days = 30): Promise<TeamCostSummary> =>
+  request<TeamCostSummary>(`/teams?days=${days}`);
