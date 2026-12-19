@@ -279,15 +279,19 @@ def detect_proximity_alerts(monitors: list[dict]) -> list[dict]:
 
 
 def compute_budget_usage(
-    queries: list[dict],
+    user_credits: dict[str, float],
+    role_credits: dict[str, float],
     user_budgets: dict[str, float],
     role_budgets: dict[str, float],
     days: int = 1,
 ) -> dict:
-    """Compute per-user and per-role credit spend vs configured daily budgets.
+    """Compare per-user and per-role credit spend with configured daily budgets.
 
     Args:
-        queries:       CachedQuery dicts for the relevant time window.
+        user_credits:  {user_name: credits used in the window}, from
+                       analysis.user_costs.credits_by_name (warehouse compute
+                       plus cloud services).
+        role_credits:  {role_name: credits used in the window}, likewise.
         user_budgets:  {user_name: daily_credit_limit}
         role_budgets:  {role_name: daily_credit_limit}
         days:          Number of days the window covers (used to scale daily budgets).
@@ -295,17 +299,6 @@ def compute_budget_usage(
     Returns:
         Dict with keys ``users`` and ``roles``, each a list of budget records.
     """
-    user_credits: dict[str, float] = defaultdict(float)
-    role_credits: dict[str, float] = defaultdict(float)
-
-    for q in queries:
-        user = str(q.get("user_name") or "")
-        role = str(q.get("role_name") or "")
-        credits = float(q.get("credits_used") or 0)
-        if user:
-            user_credits[user] += credits
-        if role:
-            role_credits[role] += credits
 
     def _make_records(credits_map: dict[str, float], budget_map: dict[str, float]) -> list[dict]:
         # Include all budgeted entities + any unbudgeted ones with spend
