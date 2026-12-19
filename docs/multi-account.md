@@ -53,6 +53,7 @@ API requests that name no account use it.
 | `snowflake_account`, `snowflake_user`, `snowflake_password`, `snowflake_warehouse`, `snowflake_database`, `snowflake_schema`, `snowflake_role`, `snowflake_connection_name`, `snowflake_authenticator`, `snowflake_private_key_path`, `snowflake_private_key_passphrase` | Connection, same as the top-level keys. |
 | `credits_per_dollar`, `storage_price_per_tb` | Pricing, for accounts on a different contract. |
 | `snowflake_query_limit`, `alert_threshold_multiplier`, `user_credit_budgets`, `role_credit_budgets` | Sync size, anomaly sensitivity and budgets. |
+| `teams` | [Team and cost-center rules](teams.md#several-accounts). Replaces the top-level list rather than adding to it. |
 | `dbt_cloud_account_id`, `dbt_cloud_api_token`, `dbt_model_credit_threshold` | dbt Cloud, if each account has its own. |
 | `slack_webhook_url`, `email_recipients` | Send this account's weekly digest somewhere else. |
 

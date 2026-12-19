@@ -50,6 +50,14 @@ cors_origins:
 
 # ── Storage ───────────────────────────────────────────────────────────────────
 data_dir: "~/.frostwatch"         # SQLite database and logs location
+
+# ── Teams and cost centers (optional, see teams.md) ──────────────────────────
+teams:
+  - name: Data Platform
+    users: [DBT_SVC, "LOADER_*"]  # user patterns win over role patterns
+    daily_budget: 60              # credits per day, optional
+  - name: Analytics
+    roles: [ANALYST, REPORTER]
 ```
 
 ## LLM providers

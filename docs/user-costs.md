@@ -2,7 +2,7 @@
 
 The **Users** page answers "who is spending the credits?". For the last 7, 14 or 30 days it shows each Snowflake user's cost, share of user spend, query count, run time, busiest warehouse, change against the previous period and budget use, plus a daily chart of the top spenders. Click a user to see their daily credits and which warehouses they ran on.
 
-The same data is available from the [REST API](api.md#users) and works per account when you watch [several Snowflake accounts](multi-account.md). The dashboard's top users and the [user and role budgets](resource-monitors.md#per-user-and-per-role-budgets) use the same attribution.
+The same data is available from the [REST API](api.md#users) and works per account when you watch [several Snowflake accounts](multi-account.md). The dashboard's top users and the [user and role budgets](resource-monitors.md#per-user-and-per-role-budgets) use the same attribution, and so do [team and cost-center costs](teams.md).
 
 ## How credits are attributed
 
@@ -11,7 +11,7 @@ A user is charged for:
 - **Compute**: the warehouse credits their queries used.
 - **Cloud services**: the cloud services credits their queries used (metadata operations, compilation and so on), straight from `QUERY_HISTORY`.
 
-FrostWatch syncs one row per user, warehouse and day covering **every** query, not only the most expensive ones, so small queries that add up are counted too. Failed queries are included, because they still keep a warehouse busy.
+FrostWatch syncs one row per user, role, warehouse and day covering **every** query, not only the most expensive ones, so small queries that add up are counted too. Failed queries are included, because they still keep a warehouse busy.
 
 For compute there are two methods. The page tells you which one it used.
 

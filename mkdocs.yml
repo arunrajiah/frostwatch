@@ -43,6 +43,7 @@ nav:
     - Cost optimization checklist: snowflake-cost-optimization.md
   - Features:
     - Cost per user: user-costs.md
+    - Teams and cost centers: teams.md
     - Query Insights: insights.md
     - dbt Integration: dbt.md
     - dbt Cloud: dbt-cloud.md
