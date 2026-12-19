@@ -16,7 +16,7 @@ from frostwatch.core.accounts import request_config
 from frostwatch.core.db import (
     AnomalyRecord,
     CachedQuery,
-    CachedUserUsage,
+    CachedUsage,
     CachedWarehouseMetric,
     SyncRun,
     get_db,
@@ -52,12 +52,10 @@ async def get_dashboard(request: Request) -> DashboardSummary:
             metrics_7d = wm7_result.scalars().all()
 
             uu_result = await session.execute(
-                select(CachedUserUsage).where(
-                    CachedUserUsage.date >= now.date() - timedelta(days=6)
-                )
+                select(CachedUsage).where(CachedUsage.date >= now.date() - timedelta(days=6))
             )
             user_usage_7d = [
-                {c.name: getattr(row, c.name) for c in CachedUserUsage.__table__.columns}
+                {c.name: getattr(row, c.name) for c in CachedUsage.__table__.columns}
                 for row in uu_result.scalars().all()
             ]
 

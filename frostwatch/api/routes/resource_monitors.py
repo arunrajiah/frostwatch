@@ -26,8 +26,7 @@ from frostwatch.api.models import (
 )
 from frostwatch.core.accounts import request_config
 from frostwatch.core.db import (
-    CachedRoleUsage,
-    CachedUserUsage,
+    CachedUsage,
     CachedWarehouseMetric,
     ResourceMonitor,
     get_db,
@@ -252,22 +251,16 @@ async def get_budget_usage(
         start = end - timedelta(days=days - 1)
 
         async with get_db() as session:
-            user_rows = await session.execute(
-                select(CachedUserUsage).where(CachedUserUsage.date >= start)
-            )
-            role_rows = await session.execute(
-                select(CachedRoleUsage).where(CachedRoleUsage.date >= start)
-            )
+            usage_rows = await session.execute(select(CachedUsage).where(CachedUsage.date >= start))
             metric_rows = await session.execute(
                 select(CachedWarehouseMetric).where(CachedWarehouseMetric.date >= start)
             )
-            user_usage = [_row_dict(r) for r in user_rows.scalars().all()]
-            role_usage = [_row_dict(r) for r in role_rows.scalars().all()]
+            usage = [_row_dict(r) for r in usage_rows.scalars().all()]
             metrics = [_row_dict(m) for m in metric_rows.scalars().all()]
 
-        usage = compute_budget_usage(
-            credits_by_name(user_usage, metrics, "user_name", start, end),
-            credits_by_name(role_usage, metrics, "role_name", start, end),
+        budgets = compute_budget_usage(
+            credits_by_name(usage, metrics, "user_name", start, end),
+            credits_by_name(usage, metrics, "role_name", start, end),
             user_budgets,
             role_budgets,
             days=days,
@@ -278,8 +271,8 @@ async def get_budget_usage(
 
         return BudgetSummary(
             days=days,
-            users=_to_records(usage["users"]),
-            roles=_to_records(usage["roles"]),
+            users=_to_records(budgets["users"]),
+            roles=_to_records(budgets["roles"]),
         )
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc

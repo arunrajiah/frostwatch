@@ -181,8 +181,8 @@ def credits_by_name(
 ) -> dict[str, float]:
     """Compute plus cloud services credits per user or role, from ``start`` to ``end`` inclusive.
 
-    ``usage`` rows are CachedUserUsage (``name_col="user_name"``) or CachedRoleUsage
-    (``name_col="role_name"``) dicts. Idle warehouse time is not included.
+    ``usage`` rows are CachedUsage dicts; ``name_col`` is ``"user_name"`` or
+    ``"role_name"``. Idle warehouse time is not included.
     """
     compute, _, _ = attribute_compute(usage, warehouse_metrics)
     totals: dict[str, float] = defaultdict(float)

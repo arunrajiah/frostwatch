@@ -15,7 +15,7 @@ from frostwatch.analysis.user_costs import (
     compute_user_detail,
 )
 from frostwatch.core.config import FrostWatchConfig
-from frostwatch.core.db import CachedUserUsage, CachedWarehouseMetric, get_db, init_account_dbs
+from frostwatch.core.db import CachedUsage, CachedWarehouseMetric, get_db, init_account_dbs
 
 TODAY = date(2026, 12, 18)
 
@@ -234,9 +234,7 @@ class _FakeSnowflake:
 
 async def _stored_usage():
     async with get_db() as session:
-        result = await session.execute(
-            select(CachedUserUsage).order_by(CachedUserUsage.warehouse_name)
-        )
+        result = await session.execute(select(CachedUsage).order_by(CachedUsage.warehouse_name))
         return [(r.warehouse_name, r.query_count, r.attributed_credits) for r in result.scalars()]
 
 
@@ -248,16 +246,16 @@ async def _stored_usage():
     ],
 )
 async def test_sync_stores_user_usage(tmp_path, attribution_error, expected):
-    from frostwatch.api.routes.sync import _sync_user_usage
+    from frostwatch.api.routes.sync import _sync_usage
 
     await init_account_dbs(FrostWatchConfig(data_dir=tmp_path))
-    stored = await _sync_user_usage(
+    stored = await _sync_usage(
         _FakeSnowflake(attribution_error=attribution_error), datetime.now(UTC)
     )
     assert stored == 2
     assert await _stored_usage() == expected
     # Re-syncing updates the rows in place.
-    await _sync_user_usage(_FakeSnowflake(), datetime.now(UTC))
+    await _sync_usage(_FakeSnowflake(), datetime.now(UTC))
     assert await _stored_usage() == [("", 3, 0.0), ("WH", 12, 2.5)]
 
 
@@ -285,7 +283,7 @@ async def _seed_api_data():
         )
         for user, credits in [("ALICE", 6.0), ("BOB", 2.0)]:
             session.add(
-                CachedUserUsage(
+                CachedUsage(
                     user_name=user,
                     warehouse_name="WH",
                     date=today,

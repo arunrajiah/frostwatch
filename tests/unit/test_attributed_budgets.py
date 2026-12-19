@@ -13,8 +13,7 @@ from frostwatch.analysis.user_costs import credits_by_name
 from frostwatch.core.config import FrostWatchConfig
 from frostwatch.core.db import (
     CachedQuery,
-    CachedRoleUsage,
-    CachedUserUsage,
+    CachedUsage,
     CachedWarehouseMetric,
     get_db,
     init_account_dbs,
@@ -90,38 +89,50 @@ class _FakeSnowflake:
                 raise RuntimeError("Insufficient privileges")
             return [
                 {
-                    "ROLE_NAME": "ANALYST",
+                    "USER_NAME": "ALICE",
+                    "ROLE_NAME": role,
                     "WAREHOUSE_NAME": "WH",
                     "USAGE_DATE": TODAY,
-                    "ATTRIBUTED_CREDITS": 4.0,
+                    "ATTRIBUTED_CREDITS": credits,
                 }
+                for role, credits in [("ANALYST", 4.0), ("SYSADMIN", 1.0)]
             ]
         return [
             {
-                "ROLE_NAME": "ANALYST",
+                "USER_NAME": "ALICE",
+                "ROLE_NAME": role,
                 "WAREHOUSE_NAME": "WH",
                 "USAGE_DATE": TODAY,
-                "QUERY_COUNT": 7,
+                "QUERY_COUNT": count,
                 "EXECUTION_TIME_MS": 1000,
                 "CLOUD_SERVICES_CREDITS": 0.2,
             }
+            for role, count in [("ANALYST", 7), ("SYSADMIN", 2)]
         ]
 
 
-@pytest.mark.parametrize(("attribution_error", "expected"), [(False, 4.0), (True, None)])
-async def test_sync_stores_role_usage(tmp_path, attribution_error, expected):
-    from frostwatch.api.routes.sync import _sync_role_usage
+@pytest.mark.parametrize(
+    ("attribution_error", "expected"),
+    [
+        (False, [("ANALYST", 7, 4.0), ("SYSADMIN", 2, 1.0)]),
+        (True, [("ANALYST", 7, None), ("SYSADMIN", 2, None)]),
+    ],
+)
+async def test_sync_keeps_each_users_roles_apart(tmp_path, attribution_error, expected):
+    from frostwatch.api.routes.sync import _sync_usage
 
     await init_account_dbs(FrostWatchConfig(data_dir=tmp_path))
     client = _FakeSnowflake(attribution_error=attribution_error)
-    assert await _sync_role_usage(client, datetime.now(UTC)) == 1
-    # Role attribution joins QUERY_HISTORY, which holds each query's role.
+    assert await _sync_usage(client, datetime.now(UTC)) == 2
+    # Attribution has no role column: it is joined to QUERY_HISTORY for it.
     assert "JOIN SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY" in client.sql[1]
     async with get_db() as session:
-        rows = (await session.execute(select(CachedRoleUsage))).scalars().all()
-    assert [(r.role_name, r.query_count, r.attributed_credits) for r in rows] == [
-        ("ANALYST", 7, expected)
-    ]
+        rows = (
+            (await session.execute(select(CachedUsage).order_by(CachedUsage.role_name)))
+            .scalars()
+            .all()
+        )
+    assert [(r.role_name, r.query_count, r.attributed_credits) for r in rows] == expected
 
 
 # ── API ───────────────────────────────────────────────────────────────────────
@@ -166,8 +177,9 @@ async def _seed():
         )
         for user, credits in [("ALICE", 6.0), ("BOB", 2.0)]:
             session.add(
-                CachedUserUsage(
+                CachedUsage(
                     user_name=user,
+                    role_name="ANALYST",
                     warehouse_name="WH",
                     date=today,
                     query_count=5,
@@ -177,18 +189,6 @@ async def _seed():
                     synced_at=now,
                 )
             )
-        session.add(
-            CachedRoleUsage(
-                role_name="ANALYST",
-                warehouse_name="WH",
-                date=today,
-                query_count=10,
-                execution_time_ms=2000.0,
-                cloud_services_credits=1.0,
-                attributed_credits=8.0,
-                synced_at=now,
-            )
-        )
 
 
 def test_dashboard_top_users_include_warehouse_compute(client):
