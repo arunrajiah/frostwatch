@@ -2498,6 +2498,7 @@ another. Returns <code>409</code> if one of them is already syncing.</p>
 <h2 id="dashboard">Dashboard</h2>
 <h3 id="get-apidashboard"><code>GET /api/dashboard</code></h3>
 <p>Returns the 7-day and 30-day summary used by the dashboard page.</p>
+<p><code>top_users</code> are the five biggest spenders of the last 7 days, attributed as in <a href="#get-apiusers"><code>GET /api/users</code></a> (warehouse compute plus cloud services, idle time excluded). <code>pct_of_total</code> is their share of all user spend.</p>
 <p><strong>Response</strong></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="p">{</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="nt">"total_credits_7d"</span><span class="p">:</span><span class="w"> </span><span class="mf">12.34</span><span class="p">,</span>
@@ -2507,11 +2508,13 @@ another. Returns <code>409</code> if one of them is already syncing.</p>
 <a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">  </span><span class="nt">"top_warehouses"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
 <a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"COMPUTE_WH"</span><span class="p">,</span><span class="w"> </span><span class="nt">"credits"</span><span class="p">:</span><span class="w"> </span><span class="mf">40.1</span><span class="p">,</span><span class="w"> </span><span class="nt">"cost_usd"</span><span class="p">:</span><span class="w"> </span><span class="mf">13.37</span><span class="p">,</span><span class="w"> </span><span class="nt">"pct_of_total"</span><span class="p">:</span><span class="w"> </span><span class="mf">72.6</span><span class="w"> </span><span class="p">}</span>
 <a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">  </span><span class="p">],</span>
-<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">  </span><span class="nt">"top_users"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="err">...</span><span class="p">],</span>
-<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">  </span><span class="nt">"recent_anomalies"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="err">...</span><span class="p">],</span>
-<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">  </span><span class="nt">"last_synced"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-04-28T08:00:00Z"</span><span class="p">,</span>
-<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">  </span><span class="nt">"query_count_7d"</span><span class="p">:</span><span class="w"> </span><span class="mi">1240</span>
-<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="p">}</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">  </span><span class="nt">"top_users"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"DBT_SVC"</span><span class="p">,</span><span class="w"> </span><span class="nt">"credits"</span><span class="p">:</span><span class="w"> </span><span class="mf">170.1</span><span class="p">,</span><span class="w"> </span><span class="nt">"cost_usd"</span><span class="p">:</span><span class="w"> </span><span class="mf">510.3</span><span class="p">,</span><span class="w"> </span><span class="nt">"pct_of_total"</span><span class="p">:</span><span class="w"> </span><span class="mf">24.4</span><span class="w"> </span><span class="p">}</span>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">  </span><span class="p">],</span>
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">  </span><span class="nt">"recent_anomalies"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="err">...</span><span class="p">],</span>
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="w">  </span><span class="nt">"last_synced"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-04-28T08:00:00Z"</span><span class="p">,</span>
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="w">  </span><span class="nt">"query_count_7d"</span><span class="p">:</span><span class="w"> </span><span class="mi">1240</span>
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="p">}</span>
 </code></pre></div>
 <h2 id="queries">Queries</h2>
 <h3 id="get-apiqueries"><code>GET /api/queries</code></h3>
@@ -3291,6 +3294,7 @@ another. Returns <code>409</code> if one of them is already syncing.</p>
 </tbody>
 </table>
 <p>Budgets are configured in <code>user_credit_budgets</code> and <code>role_credit_budgets</code> in your <code>config.yaml</code>. All budgeted entities are always returned, plus any unbudgeted users/roles that had spend in the period.</p>
+<p><code>credits_used</code> is warehouse compute plus cloud services, attributed as in <a href="#get-apiusers"><code>GET /api/users</code></a>. The window is the last <code>days</code> days, today included.</p>
 <p><strong>Response:</strong></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="p">{</span>
 <a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a><span class="w">  </span><span class="nt">"days"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>

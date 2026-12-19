@@ -1512,16 +1512,18 @@
 <a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">  </span><span class="nt">ANALYST</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">15.0</span>
 <a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">  </span><span class="nt">TRANSFORMER</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">10.0</span>
 </code></pre></div>
-<p>The <strong>Budgets</strong> tab (or <code>GET /api/resource-monitors/budgets?days=7</code>) shows:</p>
+<p><code>GET /api/resource-monitors/budgets?days=7</code> returns, for each user and role:</p>
 <ul>
-<li>Credits consumed in the selected window</li>
+<li>Credits consumed in the selected window (the last <code>days</code> days, today included)</li>
 <li>Daily budget and period budget (daily × days)</li>
 <li>Percentage of budget used</li>
 <li>Whether the entity is over-budget for the period</li>
 </ul>
+<p>User budgets also appear in the <strong>Budget</strong> column of the <a href="../user-costs/">Users page</a>.</p>
+<p>Spend is attributed the same way as on the Users page: each user's or role's warehouse compute (from Snowflake's <code>QUERY_ATTRIBUTION_HISTORY</code>, or estimated from execution time when that view is not readable) plus cloud services credits. Warehouse idle time is not counted against anyone's budget. See <a href="../user-costs/#how-credits-are-attributed">Cost per user</a> for details.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>Budget tracking uses the <code>CachedQuery</code> data already fetched during sync — it does not require any additional Snowflake permissions beyond what FrostWatch already uses.</p>
+<p>Budget tracking uses per-user and per-role daily usage that FrostWatch syncs from <code>ACCOUNT_USAGE</code>, covering every query. It needs no permissions beyond the <code>IMPORTED PRIVILEGES</code> grant FrostWatch already uses.</p>
 </div>
 <hr />
 <h2 id="required-snowflake-permissions">Required Snowflake permissions</h2>
