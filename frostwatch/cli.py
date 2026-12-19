@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 from pathlib import Path
 
@@ -230,6 +231,9 @@ def demo(
         demo_db.unlink(missing_ok=True)
     os.environ["FROSTWATCH_DB_PATH"] = str(demo_db)  # picked up by the API's load_config()
     os.environ["FROSTWATCH_ACCOUNTS"] = "[]"  # demo is always one synthetic account
+    from frostwatch.demo.seed import DEMO_TEAMS
+
+    os.environ["FROSTWATCH_TEAMS"] = json.dumps(DEMO_TEAMS)  # teams for the synthetic users
 
     async def _seed_and_serve() -> None:
         config = FrostWatchConfig()  # defaults — no Snowflake creds required

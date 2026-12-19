@@ -52,6 +52,18 @@ cors_origins:
 # Where FrostWatch stores its SQLite database and logs
 data_dir: "~/.frostwatch"
 
+# ── Teams and cost centers (optional) ─────────────────────────────────────────
+# Map Snowflake users and roles to teams for the Teams page. Patterns are
+# case-insensitive and may use * wildcards. A user match wins over a role
+# match, then the first matching team wins; the rest is "Unassigned".
+# Or set FROSTWATCH_TEAMS to the same list as JSON. See docs/teams.md.
+# teams:
+#   - name: Data Platform
+#     users: [DBT_SVC, "LOADER_*"]
+#     daily_budget: 60        # credits per day, optional
+#   - name: Analytics
+#     roles: [ANALYST, REPORTER]
+
 # ── Several Snowflake accounts (optional) ─────────────────────────────────────
 # Watch more than one Snowflake account from this install. Each account inherits
 # every setting above and overrides what it lists. The first is the default.

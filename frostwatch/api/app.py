@@ -24,6 +24,7 @@ from frostwatch.api.routes.resource_monitors import router as resource_monitors_
 from frostwatch.api.routes.scheduler_routes import router as scheduler_router
 from frostwatch.api.routes.settings import router as settings_router
 from frostwatch.api.routes.sync import router as sync_router
+from frostwatch.api.routes.teams import router as teams_router
 from frostwatch.api.routes.users import router as users_router
 from frostwatch.api.routes.warehouses import router as warehouses_router
 from frostwatch.core.accounts import (
@@ -151,6 +152,7 @@ def create_app() -> FastAPI:
     app.include_router(queries_router, prefix=api_prefix, tags=["queries"])
     app.include_router(warehouses_router, prefix=api_prefix, tags=["warehouses"])
     app.include_router(users_router, prefix=api_prefix, tags=["users"])
+    app.include_router(teams_router, prefix=api_prefix, tags=["teams"])
     app.include_router(anomalies_router, prefix=api_prefix, tags=["anomalies"])
     app.include_router(reports_router, prefix=api_prefix, tags=["reports"])
     app.include_router(settings_router, prefix=api_prefix, tags=["settings"])

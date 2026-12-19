@@ -13,6 +13,69 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 ACCOUNT_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,62}$")
 
 
+# Spend that matches no team's rules.
+UNASSIGNED_TEAM = "Unassigned"
+
+
+class TeamConfig(BaseModel):
+    """A team or cost center, matched by Snowflake user and role name patterns.
+
+    Patterns are case-insensitive shell-style globs (``DBT_*``, ``*_SVC``). A query
+    belongs to the first team listing its user; if no team lists the user, to the
+    first team listing its role; otherwise to "Unassigned". See docs/teams.md.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    users: list[str] = []
+    roles: list[str] = []
+    # Daily credit budget for the whole team (optional).
+    daily_budget: float | None = None
+
+    @field_validator("name")
+    @classmethod
+    def check_team_name(cls, v: str) -> str:
+        v = v.strip()
+        if not v or len(v) > 64:
+            raise ValueError("Team name must be 1 to 64 characters")
+        if v.lower() == UNASSIGNED_TEAM.lower():
+            raise ValueError(f"{UNASSIGNED_TEAM!r} is reserved for spend that matches no team")
+        return v
+
+    @field_validator("users", "roles")
+    @classmethod
+    def clean_patterns(cls, v: list[str]) -> list[str]:
+        return [p.strip() for p in v if p and p.strip()]
+
+    @field_validator("daily_budget")
+    @classmethod
+    def check_budget(cls, v: float | None) -> float | None:
+        if v is not None and v < 0:
+            raise ValueError("daily_budget cannot be negative")
+        return v
+
+    @model_validator(mode="after")
+    def check_has_patterns(self) -> TeamConfig:
+        if not self.users and not self.roles:
+            raise ValueError(f"Team {self.name!r} needs at least one users or roles pattern")
+        return self
+
+
+def _parse_teams(v: Any) -> Any:
+    # FROSTWATCH_TEAMS may hold the list as a JSON string.
+    if isinstance(v, str):
+        return json.loads(v) if v.strip() else []
+    return v
+
+
+def _check_unique_teams(teams: list[TeamConfig] | None) -> None:
+    names = [t.name.lower() for t in teams or []]
+    dupes = sorted({n for n in names if names.count(n) > 1})
+    if dupes:
+        raise ValueError(f"Duplicate team name(s) in teams: {', '.join(dupes)}")
+
+
 class AccountConfig(BaseModel):
     """One Snowflake account watched by this FrostWatch install.
 
@@ -45,6 +108,8 @@ class AccountConfig(BaseModel):
     alert_threshold_multiplier: float | None = None
     user_credit_budgets: dict[str, float] | None = None
     role_credit_budgets: dict[str, float] | None = None
+    # Replaces the top-level teams for this account (users differ per account).
+    teams: list[TeamConfig] | None = None
 
     dbt_cloud_account_id: str | None = None
     dbt_cloud_api_token: SecretStr | None = None
@@ -69,6 +134,16 @@ class AccountConfig(BaseModel):
     @classmethod
     def expand_db_path(cls, v: Any) -> Any:
         return Path(v).expanduser() if v else None
+
+    @field_validator("teams", mode="before")
+    @classmethod
+    def parse_account_teams(cls, v: Any) -> Any:
+        return _parse_teams(v)
+
+    @model_validator(mode="after")
+    def check_unique_account_teams(self) -> AccountConfig:
+        _check_unique_teams(self.teams)
+        return self
 
     def overrides(self) -> dict[str, Any]:
         """Settings this account sets explicitly, to apply over the top-level config."""
@@ -143,6 +218,10 @@ class FrostWatchConfig(BaseSettings):
     user_credit_budgets: dict[str, float] = {}
     role_credit_budgets: dict[str, float] = {}
 
+    # ── Teams / cost centers (v0.6) ───────────────────────────────────────────
+    # Ordered list; see docs/teams.md. Empty: all spend shows as "Unassigned".
+    teams: list[TeamConfig] = []
+
     # ── Several Snowflake accounts in one install (v0.6) ──────────────────────
     # Leave empty for a single account configured by the snowflake_* settings
     # above. See docs/multi-account.md.
@@ -158,6 +237,16 @@ class FrostWatchConfig(BaseSettings):
         if isinstance(v, str):
             return json.loads(v) if v.strip() else []
         return v or []
+
+    @field_validator("teams", mode="before")
+    @classmethod
+    def parse_teams(cls, v: Any) -> Any:
+        return _parse_teams(v) or []
+
+    @model_validator(mode="after")
+    def check_unique_teams(self) -> FrostWatchConfig:
+        _check_unique_teams(self.teams)
+        return self
 
     @model_validator(mode="after")
     def check_unique_accounts(self) -> FrostWatchConfig:

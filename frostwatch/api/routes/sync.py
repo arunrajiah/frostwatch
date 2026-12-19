@@ -15,8 +15,7 @@ from frostwatch.core.accounts import request_config, use_account
 from frostwatch.core.db import (
     AnomalyRecord,
     CachedQuery,
-    CachedRoleUsage,
-    CachedUserUsage,
+    CachedUsage,
     CachedWarehouseMetric,
     DbtModelThresholdAlert,
     ResourceMonitor,
@@ -25,12 +24,10 @@ from frostwatch.core.db import (
     get_db,
 )
 from frostwatch.snowflake.queries import (
+    ATTRIBUTION_SQL,
     QUERY_HISTORY_SQL,
     RESOURCE_MONITORS_SQL,
-    ROLE_ATTRIBUTION_SQL,
-    ROLE_USAGE_SQL,
-    USER_ATTRIBUTION_SQL,
-    USER_USAGE_SQL,
+    USAGE_SQL,
     WAREHOUSE_METERING_SQL,
 )
 
@@ -154,11 +151,9 @@ async def _run_sync(config, snowflake_client, llm_provider=None) -> None:
                 await session.execute(stmt)
                 rows_synced += 1
 
-        # ── Per-user and per-role usage (best effort: never fails the sync) ─
+        # ── Per-user/role usage (best effort: never fails the sync) ────────
         with contextlib.suppress(Exception):
-            rows_synced += await _sync_user_usage(snowflake_client, synced_at)
-        with contextlib.suppress(Exception):
-            rows_synced += await _sync_role_usage(snowflake_client, synced_at)
+            rows_synced += await _sync_usage(snowflake_client, synced_at)
 
         # ── Resource monitors ──────────────────────────────────────────────
         if monitor_rows:
@@ -286,40 +281,33 @@ async def _run_sync(config, snowflake_client, llm_provider=None) -> None:
         raise
 
 
-def _usage_key(row: dict, name_col: str) -> tuple[str, str, date] | None:
-    name = str(row.get(name_col.upper()) or row.get(name_col) or "")
+def _usage_key(row: dict) -> tuple[str, str, str, date] | None:
+    user = str(row.get("USER_NAME") or row.get("user_name") or "")
+    role = str(row.get("ROLE_NAME") or row.get("role_name") or "")
     warehouse = str(row.get("WAREHOUSE_NAME") or row.get("warehouse_name") or "")
     usage_date = row.get("USAGE_DATE") or row.get("usage_date")
-    if not name or usage_date is None:
+    if not user or usage_date is None:
         return None
     if isinstance(usage_date, datetime):
         usage_date = usage_date.date()
     elif isinstance(usage_date, str):
         usage_date = date.fromisoformat(usage_date[:10])
-    return name, warehouse, usage_date
+    return user, role, warehouse, usage_date
 
 
-async def _sync_usage(
-    snowflake_client,
-    synced_at: datetime,
-    model: type[CachedUserUsage] | type[CachedRoleUsage],
-    name_col: str,
-    usage_sql: str,
-    attribution_sql: str,
-    days: int = 30,
-) -> int:
-    """Store daily activity per user or role, with Snowflake's compute attribution when readable.
+async def _sync_usage(snowflake_client, synced_at: datetime, days: int = 30) -> int:
+    """Store daily activity per user and role, with Snowflake's compute attribution when readable.
 
     QUERY_ATTRIBUTION_HISTORY needs extra privileges on some accounts; without it
     ``attributed_credits`` stays NULL and compute is estimated from execution time.
     """
-    usage_rows = await snowflake_client.execute(usage_sql, {"days": days})
-    attributed: dict[tuple[str, str, date], float] | None = None
+    usage_rows = await snowflake_client.execute(USAGE_SQL, {"days": days})
+    attributed: dict[tuple[str, str, str, date], float] | None = None
     try:
-        attribution_rows = await snowflake_client.execute(attribution_sql, {"days": days})
+        attribution_rows = await snowflake_client.execute(ATTRIBUTION_SQL, {"days": days})
         attributed = {}
         for row in attribution_rows:
-            key = _usage_key(row, name_col)
+            key = _usage_key(row)
             if key is not None:
                 attributed[key] = attributed.get(key, 0.0) + (
                     _to_float(row.get("ATTRIBUTED_CREDITS") or row.get("attributed_credits")) or 0.0
@@ -330,36 +318,33 @@ async def _sync_usage(
     count = 0
     async with get_db() as session:
         for row in usage_rows:
-            key = _usage_key(row, name_col)
+            key = _usage_key(row)
             if key is None:
                 continue
-            name, warehouse, usage_date = key
+            user, role, warehouse, usage_date = key
             attributed_credits = None
             if attributed is not None:
                 # A warehouse-less query uses no warehouse compute.
                 attributed_credits = attributed.get(key, 0.0) if warehouse else 0.0
-            stmt = sqlite_insert(model).values(
-                {
-                    name_col: name,
-                    "warehouse_name": warehouse,
-                    "date": usage_date,
-                    "query_count": int(
-                        _to_float(row.get("QUERY_COUNT") or row.get("query_count")) or 0
-                    ),
-                    "execution_time_ms": _to_float(
-                        row.get("EXECUTION_TIME_MS") or row.get("execution_time_ms")
-                    )
-                    or 0.0,
-                    "cloud_services_credits": _to_float(
-                        row.get("CLOUD_SERVICES_CREDITS") or row.get("cloud_services_credits")
-                    )
-                    or 0.0,
-                    "attributed_credits": attributed_credits,
-                    "synced_at": synced_at,
-                }
+            stmt = sqlite_insert(CachedUsage).values(
+                user_name=user,
+                role_name=role,
+                warehouse_name=warehouse,
+                date=usage_date,
+                query_count=int(_to_float(row.get("QUERY_COUNT") or row.get("query_count")) or 0),
+                execution_time_ms=_to_float(
+                    row.get("EXECUTION_TIME_MS") or row.get("execution_time_ms")
+                )
+                or 0.0,
+                cloud_services_credits=_to_float(
+                    row.get("CLOUD_SERVICES_CREDITS") or row.get("cloud_services_credits")
+                )
+                or 0.0,
+                attributed_credits=attributed_credits,
+                synced_at=synced_at,
             )
             stmt = stmt.on_conflict_do_update(
-                index_elements=[name_col, "warehouse_name", "date"],
+                index_elements=["user_name", "role_name", "warehouse_name", "date"],
                 set_={
                     "query_count": stmt.excluded.query_count,
                     "execution_time_ms": stmt.excluded.execution_time_ms,
@@ -371,30 +356,6 @@ async def _sync_usage(
             await session.execute(stmt)
             count += 1
     return count
-
-
-async def _sync_user_usage(snowflake_client, synced_at: datetime, days: int = 30) -> int:
-    return await _sync_usage(
-        snowflake_client,
-        synced_at,
-        CachedUserUsage,
-        "user_name",
-        USER_USAGE_SQL,
-        USER_ATTRIBUTION_SQL,
-        days,
-    )
-
-
-async def _sync_role_usage(snowflake_client, synced_at: datetime, days: int = 30) -> int:
-    return await _sync_usage(
-        snowflake_client,
-        synced_at,
-        CachedRoleUsage,
-        "role_name",
-        ROLE_USAGE_SQL,
-        ROLE_ATTRIBUTION_SQL,
-        days,
-    )
 
 
 async def _check_dbt_thresholds(threshold: float, now: datetime) -> None:

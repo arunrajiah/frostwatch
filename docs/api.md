@@ -157,6 +157,59 @@ Daily credits and compute by warehouse for one user. Returns 404 if the user had
 | `name` | string | required | Snowflake user name |
 | `days` | int | 30 | Lookback window (1–90) |
 
+## Teams
+
+### `GET /api/teams`
+
+Credits and cost per team or cost center for the last `days` days, from the `teams:` rules in the config. Spend that matches no team is returned as an `Unassigned` entry, always last and left out when it is zero. Configured teams are listed even when they spent nothing. See [Teams and cost centers](teams.md).
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `days` | int | 30 | Lookback window (1–90) |
+
+```json
+{
+  "days": 7,
+  "start_date": "2026-12-12",
+  "end_date": "2026-12-18",
+  "configured": true,
+  "method": "attributed",
+  "total_credits": 698.0,
+  "total_cost_usd": 2094.0,
+  "unassigned_credits": 96.2,
+  "unassigned_cost_usd": 288.6,
+  "idle_credits": 122.0,
+  "idle_cost_usd": 366.0,
+  "has_previous_period": true,
+  "teams": [
+    {
+      "name": "Data Platform",
+      "configured": true,
+      "credits": 301.4,
+      "compute_credits": 295.0,
+      "cloud_services_credits": 6.4,
+      "cost_usd": 904.2,
+      "pct_of_total": 43.2,
+      "query_count": 1402,
+      "previous_credits": 410.8,
+      "change_pct": -26.6,
+      "daily_budget": 60.0,
+      "period_budget": 420.0,
+      "pct_of_budget": 71.8,
+      "over_budget": false,
+      "member_count": 2,
+      "members": [
+        {"user_name": "DBT_SVC", "credits": 170.1, "cost_usd": 510.3, "pct_of_team": 56.4}
+      ]
+    }
+  ],
+  "series_teams": ["Data Platform", "Analytics", "Data Science", "Unassigned"],
+  "daily": [{"date": "2026-12-12", "credits": {"Data Platform": 44.0, "Analytics": 30.2, "Data Science": 6.1, "Unassigned": 12.9}}]
+}
+```
+
+`configured` is `false` when no teams are set up, in which case all spend is `Unassigned`. `members` lists the five biggest spenders in each team; `member_count` counts them all. `method`, `previous_credits` and `change_pct` work as in [`GET /api/users`](#get-apiusers).
+
 ## dbt Models
 
 ### `GET /api/dbt`

@@ -56,6 +56,13 @@ USER_ROLE = {
     "DBT_SVC": "TRANSFORMER",
 }
 
+# Teams for the demo account (frostwatch demo sets these as FROSTWATCH_TEAMS).
+DEMO_TEAMS = [
+    {"name": "Data Platform", "users": ["DBT_SVC", "LOADER_*"], "daily_budget": 60.0},
+    {"name": "Analytics", "roles": ["ANALYST", "REPORTER"], "daily_budget": 40.0},
+    {"name": "Data Science", "roles": ["DATA_SCIENTIST"], "daily_budget": 15.0},
+]
+
 # Who runs what on each warehouse (share of attributed compute), for the Users page.
 USER_MIX = {
     "COMPUTE_WH": {
@@ -157,6 +164,7 @@ async def _seed_user_usage(metered: dict[tuple[str, date], float], synced_at: da
             rows.append(
                 {
                     "user_name": user,
+                    "role_name": USER_ROLE[user],
                     "warehouse_name": wh_name,
                     "date": day.isoformat(),
                     "query_count": max(1, int(share * rng.uniform(4, 9))),
@@ -172,6 +180,7 @@ async def _seed_user_usage(metered: dict[tuple[str, date], float], synced_at: da
         rows.append(
             {
                 "user_name": "LOADER_SVC",
+                "role_name": USER_ROLE["LOADER_SVC"],
                 "warehouse_name": "",
                 "date": day.isoformat(),
                 "query_count": rng.randint(150, 300),
@@ -181,48 +190,17 @@ async def _seed_user_usage(metered: dict[tuple[str, date], float], synced_at: da
                 "synced_at": synced_at,
             }
         )
-    role_rows: dict[tuple[str, str, str], dict] = {}
-    for row in rows:
-        key = (USER_ROLE[row["user_name"]], row["warehouse_name"], row["date"])
-        agg = role_rows.setdefault(
-            key,
-            {
-                "role_name": key[0],
-                "warehouse_name": key[1],
-                "date": key[2],
-                "query_count": 0,
-                "execution_time_ms": 0.0,
-                "cloud_services_credits": 0.0,
-                "attributed_credits": 0.0,
-                "synced_at": synced_at,
-            },
-        )
-        for col in ("query_count", "execution_time_ms", "cloud_services_credits"):
-            agg[col] += row[col]
-        agg["attributed_credits"] += row["attributed_credits"]
-
     async with get_db() as session:
         for row in rows:
             await session.execute(
                 text(
-                    "INSERT OR REPLACE INTO cached_user_usage "
-                    "(user_name, warehouse_name, date, query_count, execution_time_ms, "
-                    "cloud_services_credits, attributed_credits, synced_at) "
-                    "VALUES (:user_name, :warehouse_name, :date, :query_count, "
+                    "INSERT OR REPLACE INTO cached_usage "
+                    "(user_name, role_name, warehouse_name, date, query_count, "
+                    "execution_time_ms, cloud_services_credits, attributed_credits, synced_at) "
+                    "VALUES (:user_name, :role_name, :warehouse_name, :date, :query_count, "
                     ":execution_time_ms, :cloud_services_credits, :attributed_credits, :synced_at)"
                 ),
                 row,
-            )
-        for role_row in role_rows.values():
-            await session.execute(
-                text(
-                    "INSERT OR REPLACE INTO cached_role_usage "
-                    "(role_name, warehouse_name, date, query_count, execution_time_ms, "
-                    "cloud_services_credits, attributed_credits, synced_at) "
-                    "VALUES (:role_name, :warehouse_name, :date, :query_count, "
-                    ":execution_time_ms, :cloud_services_credits, :attributed_credits, :synced_at)"
-                ),
-                role_row,
             )
 
 

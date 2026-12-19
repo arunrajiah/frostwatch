@@ -14,7 +14,7 @@ from frostwatch.analysis.user_costs import (
     compute_user_detail,
 )
 from frostwatch.core.accounts import request_config
-from frostwatch.core.db import CachedUserUsage, CachedWarehouseMetric, get_db
+from frostwatch.core.db import CachedUsage, CachedWarehouseMetric, get_db
 
 router = APIRouter()
 
@@ -23,11 +23,9 @@ async def _load(days: int) -> tuple[list[dict], list[dict]]:
     """Usage and metering rows for the window and the one before it (for the trend)."""
     cutoff = datetime.now(UTC).date() - timedelta(days=2 * days)
     async with get_db() as session:
-        usage_result = await session.execute(
-            select(CachedUserUsage).where(CachedUserUsage.date >= cutoff)
-        )
+        usage_result = await session.execute(select(CachedUsage).where(CachedUsage.date >= cutoff))
         usage = [
-            {c.name: getattr(row, c.name) for c in CachedUserUsage.__table__.columns}
+            {c.name: getattr(row, c.name) for c in CachedUsage.__table__.columns}
             for row in usage_result.scalars().all()
         ]
         metric_result = await session.execute(
