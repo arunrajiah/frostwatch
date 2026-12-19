@@ -96,6 +96,63 @@ Returns daily credit usage per warehouse.
 | `days` | int | 30 | Lookback window (1–365) |
 | `warehouse` | string | — | Filter to a single warehouse |
 
+## Users
+
+### `GET /api/users`
+
+Credits and cost per Snowflake user for the last `days` days, with idle warehouse time kept separate. See [Cost per user](user-costs.md) for how credits are attributed.
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `days` | int | 30 | Lookback window (1–90) |
+
+```json
+{
+  "days": 7,
+  "start_date": "2026-12-12",
+  "end_date": "2026-12-18",
+  "method": "attributed",
+  "total_credits": 698.0,
+  "total_cost_usd": 2094.0,
+  "idle_credits": 122.0,
+  "idle_cost_usd": 366.0,
+  "user_count": 6,
+  "has_previous_period": true,
+  "users": [
+    {
+      "user_name": "DBT_SVC",
+      "credits": 170.1,
+      "compute_credits": 166.2,
+      "cloud_services_credits": 3.9,
+      "cost_usd": 510.3,
+      "pct_of_total": 24.4,
+      "query_count": 901,
+      "execution_hours": 41.6,
+      "top_warehouse": "TRANSFORM_WH",
+      "previous_credits": 302.7,
+      "change_pct": -43.8,
+      "daily_budget": null,
+      "period_budget": null,
+      "pct_of_budget": null,
+      "over_budget": false
+    }
+  ],
+  "series_users": ["DBT_SVC", "ANALYST_ALICE", "Other"],
+  "daily": [{"date": "2026-12-12", "credits": {"DBT_SVC": 24.1, "ANALYST_ALICE": 18.3, "Other": 52.0}}]
+}
+```
+
+`method` is `attributed` (Snowflake's `QUERY_ATTRIBUTION_HISTORY`), `estimated` (split by execution time), `mixed` or `none` (no warehouse compute in the period). `previous_credits` and `change_pct` are `null` when synced history does not cover the previous period.
+
+### `GET /api/users/detail`
+
+Daily credits and compute by warehouse for one user. Returns 404 if the user had no activity in the period.
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `name` | string | required | Snowflake user name |
+| `days` | int | 30 | Lookback window (1–90) |
+
 ## dbt Models
 
 ### `GET /api/dbt`

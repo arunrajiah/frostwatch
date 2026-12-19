@@ -78,6 +78,31 @@ class CachedWarehouseMetric(Base):
     synced_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
 
 
+class CachedUserUsage(Base):
+    """Per-user, per-warehouse, per-day query activity (all queries, not a top-N sample).
+
+    ``attributed_credits`` is Snowflake's own compute attribution from
+    QUERY_ATTRIBUTION_HISTORY; it is NULL when that view is not readable, and
+    compute is then estimated from execution time (see analysis.user_costs).
+    """
+
+    __tablename__ = "cached_user_usage"
+    __table_args__ = (
+        UniqueConstraint("user_name", "warehouse_name", "date", name="uq_user_wh_date"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_name: Mapped[str] = mapped_column(String(256), nullable=False, index=True)
+    # Empty string for queries that ran without a warehouse (cloud services only).
+    warehouse_name: Mapped[str] = mapped_column(String(256), nullable=False, default="")
+    date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    query_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    execution_time_ms: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    cloud_services_credits: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    attributed_credits: Mapped[float | None] = mapped_column(Float, nullable=True)
+    synced_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
 class AnomalyRecord(Base):
     __tablename__ = "anomalies"
 

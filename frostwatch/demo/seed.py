@@ -46,6 +46,19 @@ USERS = [
 
 ROLES = ["ANALYST", "TRANSFORMER", "REPORTER", "DATA_SCIENTIST", "SYSADMIN"]
 
+# Who runs what on each warehouse (share of attributed compute), for the Users page.
+USER_MIX = {
+    "COMPUTE_WH": {
+        "ANALYST_ALICE": 0.45,
+        "ENGINEER_BOB": 0.25,
+        "DATA_CARLOS": 0.2,
+        "LOADER_SVC": 0.1,
+    },
+    "TRANSFORM_WH": {"DBT_SVC": 0.7, "ENGINEER_BOB": 0.15, "LOADER_SVC": 0.15},
+    "REPORTING_WH": {"DATA_CARLOS": 0.5, "ANALYST_ALICE": 0.35, "ENGINEER_BOB": 0.15},
+    "ML_WH": {"SCIENTIST_DANA": 0.85, "DATA_CARLOS": 0.15},
+}
+
 DBT_MODELS = [
     "orders",
     "customers",
@@ -121,6 +134,57 @@ def _jitter(base: float, pct: float = 0.3) -> float:
     return max(0.0, base * (1 + random.uniform(-pct, pct)))
 
 
+async def _seed_user_usage(metered: dict[tuple[str, date], float], synced_at: datetime) -> None:
+    """Split each warehouse-day's credits across users, leaving 10-22% idle."""
+    rng = random.Random(7)  # separate stream: leaves the other demo data unchanged
+    rows: list[dict] = []
+    for (wh_name, day), credits in sorted(metered.items()):
+        attributed_total = credits * rng.uniform(0.78, 0.9)
+        mix = {u: w * rng.uniform(0.7, 1.3) for u, w in USER_MIX[wh_name].items()}
+        weight_total = sum(mix.values())
+        for user, weight in mix.items():
+            share = attributed_total * weight / weight_total
+            rows.append(
+                {
+                    "user_name": user,
+                    "warehouse_name": wh_name,
+                    "date": day.isoformat(),
+                    "query_count": max(1, int(share * rng.uniform(4, 9))),
+                    # ~4 credits per hour of execution, as on a MEDIUM warehouse
+                    "execution_time_ms": round(share / 4 * 3_600_000 * rng.uniform(0.8, 1.2), 0),
+                    "cloud_services_credits": round(share * rng.uniform(0.01, 0.04), 6),
+                    "attributed_credits": round(share, 6),
+                    "synced_at": synced_at,
+                }
+            )
+    for day in sorted({d for _, d in metered}):
+        # Metadata queries that run without a warehouse (cloud services only).
+        rows.append(
+            {
+                "user_name": "LOADER_SVC",
+                "warehouse_name": "",
+                "date": day.isoformat(),
+                "query_count": rng.randint(150, 300),
+                "execution_time_ms": 0.0,
+                "cloud_services_credits": round(rng.uniform(0.2, 0.6), 6),
+                "attributed_credits": 0.0,
+                "synced_at": synced_at,
+            }
+        )
+    async with get_db() as session:
+        for row in rows:
+            await session.execute(
+                text(
+                    "INSERT OR REPLACE INTO cached_user_usage "
+                    "(user_name, warehouse_name, date, query_count, execution_time_ms, "
+                    "cloud_services_credits, attributed_credits, synced_at) "
+                    "VALUES (:user_name, :warehouse_name, :date, :query_count, "
+                    ":execution_time_ms, :cloud_services_credits, :attributed_credits, :synced_at)"
+                ),
+                row,
+            )
+
+
 # ── Main seeder ───────────────────────────────────────────────────────────────
 
 
@@ -132,6 +196,7 @@ async def seed_demo(config: FrostWatchConfig, days: int = 35) -> None:
     synced_at = now
 
     # ── Warehouse daily metrics (35 days × 4 warehouses) ──────────────────
+    metered: dict[tuple[str, date], float] = {}
     async with get_db() as session:
         for d_offset in range(days):
             day = today - timedelta(days=days - 1 - d_offset)
@@ -149,6 +214,7 @@ async def seed_demo(config: FrostWatchConfig, days: int = 35) -> None:
                     credits *= 0.25
                 credits = round(credits, 4)
                 cost_usd = round(credits * config.credits_per_dollar, 4)
+                metered[(wh_name, day)] = credits
 
                 await session.execute(
                     text(
@@ -252,6 +318,9 @@ async def seed_demo(config: FrostWatchConfig, days: int = 35) -> None:
                 ),
                 q,
             )
+
+    # ── Per-user daily usage (Users page) ──────────────────────────────────
+    await _seed_user_usage(metered, synced_at)
 
     # ── Anomalies (2 pre-baked) ────────────────────────────────────────────
     anomaly_time = now - timedelta(days=7)

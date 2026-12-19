@@ -14,6 +14,7 @@ import {
   Package,
   PiggyBank,
   Layers,
+  Users,
 } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -31,6 +32,7 @@ const navItems = [
   { to: '/savings', icon: PiggyBank, label: 'Savings' },
   { to: '/queries', icon: Database, label: 'Queries' },
   { to: '/warehouses', icon: BarChart2, label: 'Warehouses' },
+  { to: '/users', icon: Users, label: 'Users' },
   { to: '/dbt', icon: Package, label: 'dbt Models' },
   { to: '/anomalies', icon: AlertTriangle, label: 'Anomalies' },
   { to: '/reports', icon: FileText, label: 'Reports' },
