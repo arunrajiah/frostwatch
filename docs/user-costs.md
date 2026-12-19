@@ -2,7 +2,7 @@
 
 The **Users** page answers "who is spending the credits?". For the last 7, 14 or 30 days it shows each Snowflake user's cost, share of user spend, query count, run time, busiest warehouse, change against the previous period and budget use, plus a daily chart of the top spenders. Click a user to see their daily credits and which warehouses they ran on.
 
-The same data is available from the [REST API](api.md#users) and works per account when you watch [several Snowflake accounts](multi-account.md).
+The same data is available from the [REST API](api.md#users) and works per account when you watch [several Snowflake accounts](multi-account.md). The dashboard's top users and the [user and role budgets](resource-monitors.md#per-user-and-per-role-budgets) use the same attribution.
 
 ## How credits are attributed
 

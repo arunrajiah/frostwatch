@@ -123,15 +123,19 @@ role_credit_budgets:
   TRANSFORMER: 10.0
 ```
 
-The **Budgets** tab (or `GET /api/resource-monitors/budgets?days=7`) shows:
+`GET /api/resource-monitors/budgets?days=7` returns, for each user and role:
 
-- Credits consumed in the selected window
+- Credits consumed in the selected window (the last `days` days, today included)
 - Daily budget and period budget (daily × days)
 - Percentage of budget used
 - Whether the entity is over-budget for the period
 
+User budgets also appear in the **Budget** column of the [Users page](user-costs.md).
+
+Spend is attributed the same way as on the Users page: each user's or role's warehouse compute (from Snowflake's `QUERY_ATTRIBUTION_HISTORY`, or estimated from execution time when that view is not readable) plus cloud services credits. Warehouse idle time is not counted against anyone's budget. See [Cost per user](user-costs.md#how-credits-are-attributed) for details.
+
 !!! note
-    Budget tracking uses the `CachedQuery` data already fetched during sync — it does not require any additional Snowflake permissions beyond what FrostWatch already uses.
+    Budget tracking uses per-user and per-role daily usage that FrostWatch syncs from `ACCOUNT_USAGE`, covering every query. It needs no permissions beyond the `IMPORTED PRIVILEGES` grant FrostWatch already uses.
 
 ---
 

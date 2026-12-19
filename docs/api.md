@@ -26,6 +26,8 @@ another. Returns `409` if one of them is already syncing.
 
 Returns the 7-day and 30-day summary used by the dashboard page.
 
+`top_users` are the five biggest spenders of the last 7 days, attributed as in [`GET /api/users`](#get-apiusers) (warehouse compute plus cloud services, idle time excluded). `pct_of_total` is their share of all user spend.
+
 **Response**
 
 ```json
@@ -37,7 +39,9 @@ Returns the 7-day and 30-day summary used by the dashboard page.
   "top_warehouses": [
     { "name": "COMPUTE_WH", "credits": 40.1, "cost_usd": 13.37, "pct_of_total": 72.6 }
   ],
-  "top_users": [...],
+  "top_users": [
+    { "name": "DBT_SVC", "credits": 170.1, "cost_usd": 510.3, "pct_of_total": 24.4 }
+  ],
   "recent_anomalies": [...],
   "last_synced": "2026-04-28T08:00:00Z",
   "query_count_7d": 1240
@@ -632,6 +636,8 @@ Return per-user and per-role credit spend vs configured daily budgets.
 | `days` | int | 1 | Lookback window in days (1–30) |
 
 Budgets are configured in `user_credit_budgets` and `role_credit_budgets` in your `config.yaml`. All budgeted entities are always returned, plus any unbudgeted users/roles that had spend in the period.
+
+`credits_used` is warehouse compute plus cloud services, attributed as in [`GET /api/users`](#get-apiusers). The window is the last `days` days, today included.
 
 **Response:**
 

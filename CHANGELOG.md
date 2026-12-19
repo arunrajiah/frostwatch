@@ -16,6 +16,7 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **Dashboard top users and user/role budgets undercounted spend.** They summed only cloud services credits from the 500 most expensive cached queries, leaving out warehouse compute, which is most of a user's cost. They now use the same attribution as the Users page (warehouse compute plus cloud services, over every query). Role budgets get their own per-role daily sync, since Snowflake's attribution view has no role column. `GET /api/resource-monitors/budgets` now counts whole days: the last `days` days, today included.
 - `save_config` wrote secrets to `config.yaml` as `**********`. It now writes the real values, including each account's.
 
 ## [0.5.2] - 2026-12-17
