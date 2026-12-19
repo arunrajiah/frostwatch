@@ -16,7 +16,7 @@
         <link rel="prev" href="../snowflake-cost-optimization/">
       
       
-        <link rel="next" href="../insights/">
+        <link rel="next" href="../teams/">
       
       
         
@@ -909,6 +909,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../teams/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Teams and cost centers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../insights/" class="md-nav__link">
         
   
@@ -1315,14 +1343,14 @@
 
 <h1 id="cost-per-user">Cost per user</h1>
 <p>The <strong>Users</strong> page answers "who is spending the credits?". For the last 7, 14 or 30 days it shows each Snowflake user's cost, share of user spend, query count, run time, busiest warehouse, change against the previous period and budget use, plus a daily chart of the top spenders. Click a user to see their daily credits and which warehouses they ran on.</p>
-<p>The same data is available from the <a href="../api/#users">REST API</a> and works per account when you watch <a href="../multi-account/">several Snowflake accounts</a>. The dashboard's top users and the <a href="../resource-monitors/#per-user-and-per-role-budgets">user and role budgets</a> use the same attribution.</p>
+<p>The same data is available from the <a href="../api/#users">REST API</a> and works per account when you watch <a href="../multi-account/">several Snowflake accounts</a>. The dashboard's top users and the <a href="../resource-monitors/#per-user-and-per-role-budgets">user and role budgets</a> use the same attribution, and so do <a href="../teams/">team and cost-center costs</a>.</p>
 <h2 id="how-credits-are-attributed">How credits are attributed</h2>
 <p>A user is charged for:</p>
 <ul>
 <li><strong>Compute</strong>: the warehouse credits their queries used.</li>
 <li><strong>Cloud services</strong>: the cloud services credits their queries used (metadata operations, compilation and so on), straight from <code>QUERY_HISTORY</code>.</li>
 </ul>
-<p>FrostWatch syncs one row per user, warehouse and day covering <strong>every</strong> query, not only the most expensive ones, so small queries that add up are counted too. Failed queries are included, because they still keep a warehouse busy.</p>
+<p>FrostWatch syncs one row per user, role, warehouse and day covering <strong>every</strong> query, not only the most expensive ones, so small queries that add up are counted too. Failed queries are included, because they still keep a warehouse busy.</p>
 <p>For compute there are two methods. The page tells you which one it used.</p>
 <h3 id="snowflakes-attribution-preferred">Snowflake's attribution (preferred)</h3>
 <p>When FrostWatch can read <code>SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY</code>, each user gets the compute credits Snowflake itself attributes to their queries.</p>
