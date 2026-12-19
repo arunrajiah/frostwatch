@@ -19,6 +19,7 @@ Everything here is pure: rows in, models out.
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Iterable
 from datetime import date, datetime, timedelta
 from typing import Literal
 
@@ -222,11 +223,13 @@ def compute_user_costs(
     today: date,
     user_budgets: dict[str, float] | None = None,
     series_top_n: int = 5,
+    always_include: Iterable[str] = (),
 ) -> UserCostSummary:
     """Per-user credits and cost for the ``days`` days ending ``today``.
 
     ``user_budgets`` are daily credit limits (``user_credit_budgets`` in the
-    config); a user's period budget is the daily limit times ``days``.
+    config); a user's period budget is the daily limit times ``days``. Names in
+    ``user_budgets`` or ``always_include`` are listed even with no spend.
     """
     budgets = user_budgets or {}
     start, prev_start = _window(today, days)
@@ -267,7 +270,7 @@ def compute_user_costs(
     idle_credits = sum(v for (_, d), v in idle.items() if start <= d <= today)
 
     totals = {u: cur_compute[u] + cur_cloud[u] for u in set(cur_compute) | set(cur_cloud)}
-    for name in budgets:
+    for name in [*budgets, *always_include]:
         totals.setdefault(name, 0.0)  # budgeted users show up even with no spend
     total_credits = sum(totals.values())
 

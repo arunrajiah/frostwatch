@@ -56,6 +56,13 @@ USER_ROLE = {
     "DBT_SVC": "TRANSFORMER",
 }
 
+# Teams for the demo account (frostwatch demo sets these as FROSTWATCH_TEAMS).
+DEMO_TEAMS = [
+    {"name": "Data Platform", "users": ["DBT_SVC", "LOADER_*"], "daily_budget": 60.0},
+    {"name": "Analytics", "roles": ["ANALYST", "REPORTER"], "daily_budget": 40.0},
+    {"name": "Data Science", "roles": ["DATA_SCIENTIST"], "daily_budget": 15.0},
+]
+
 # Who runs what on each warehouse (share of attributed compute), for the Users page.
 USER_MIX = {
     "COMPUTE_WH": {
