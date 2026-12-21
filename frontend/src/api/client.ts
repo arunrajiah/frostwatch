@@ -145,6 +145,8 @@ export function withAccount(url: string): string {
 
 // ─── HTTP Helper ──────────────────────────────────────────────────────────────
 
+export const UNAUTHORIZED_EVENT = 'frostwatch:unauthorized';
+
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const account = getSelectedAccount();
   const res = await fetch(`/api${path}`, {
@@ -155,6 +157,11 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
       ...options?.headers,
     },
   });
+
+  if (res.status === 401 && !path.startsWith('/auth/')) {
+    // Signed out, or the access token changed: show the sign-in screen.
+    window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+  }
 
   if (!res.ok) {
     let message = `HTTP ${res.status}: ${res.statusText}`;
@@ -451,3 +458,16 @@ export interface TeamCostSummary {
 
 export const getTeamCosts = (days = 30): Promise<TeamCostSummary> =>
   request<TeamCostSummary>(`/teams?days=${days}`);
+
+export interface AuthStatus {
+  auth_required: boolean;
+  authenticated: boolean;
+}
+
+export const getAuthStatus = (): Promise<AuthStatus> => request<AuthStatus>('/auth/status');
+
+export const signIn = (token: string): Promise<AuthStatus> =>
+  request<AuthStatus>('/auth/login', { method: 'POST', body: JSON.stringify({ token }) });
+
+export const signOut = (): Promise<AuthStatus> =>
+  request<AuthStatus>('/auth/logout', { method: 'POST' });

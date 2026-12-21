@@ -11,6 +11,8 @@ from fastapi.staticfiles import StaticFiles
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
+from frostwatch.api.auth import AuthMiddleware
+from frostwatch.api.auth import router as auth_router
 from frostwatch.api.limiter import limiter
 from frostwatch.api.routes.accounts import router as accounts_router
 from frostwatch.api.routes.advisor import router as advisor_router
@@ -138,7 +140,9 @@ def create_app() -> FastAPI:
     app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)  # type: ignore[arg-type]
 
     cors_origins = load_config().cors_origins
+    # Starlette runs the last-added middleware first: CORS, then auth, then account.
     app.add_middleware(AccountMiddleware)
+    app.add_middleware(AuthMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=cors_origins,
@@ -148,6 +152,7 @@ def create_app() -> FastAPI:
     )
 
     api_prefix = "/api"
+    app.include_router(auth_router, prefix=api_prefix, tags=["auth"])
     app.include_router(dashboard_router, prefix=api_prefix, tags=["dashboard"])
     app.include_router(queries_router, prefix=api_prefix, tags=["queries"])
     app.include_router(warehouses_router, prefix=api_prefix, tags=["warehouses"])

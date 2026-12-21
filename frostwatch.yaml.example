@@ -42,6 +42,12 @@ alert_threshold_multiplier: 3.0
 credits_per_dollar: 3.0
 
 # ── Server ────────────────────────────────────────────────────────────────────
+# Access token for the web UI and API (or FROSTWATCH_AUTH_TOKEN). Set one whenever
+# FrostWatch is reachable beyond localhost: without it anyone who can reach the
+# port can read your cost data and change settings. Generate: `frostwatch token`.
+# See docs/security.md.
+auth_token: ""
+
 # Allowed CORS origins (comma-separated list for env var, or YAML list)
 # Add your deployment URL here when self-hosting (e.g. https://frostwatch.yourcompany.com)
 cors_origins:

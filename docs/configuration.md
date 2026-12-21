@@ -42,6 +42,9 @@ alert_threshold_multiplier: 3.0  # Flag spend > 3× rolling baseline
 credits_per_dollar: 3.0           # USD per credit (legacy name). Adjust for your contract rate
 
 # ── Server ────────────────────────────────────────────────────────────────────
+auth_token: ""                    # Access token for the UI and API. Set it whenever
+                                  # FrostWatch is reachable beyond localhost.
+                                  # Generate one with `frostwatch token`. Or FROSTWATCH_AUTH_TOKEN
 cors_origins:
   - "http://localhost:5173"
   - "http://127.0.0.1:5173"
@@ -85,7 +88,15 @@ This is the recommended approach for Docker and Kubernetes deployments.
 
 ## Production deployment
 
-For production add your deployment URL to `cors_origins`:
+Set an access token first. Without one, anyone who can reach the server can read your cost data and change settings. See [Securing your install](security.md).
+
+```bash
+frostwatch token                       # prints a random token
+export FROSTWATCH_AUTH_TOKEN=<that token>
+frostwatch serve --host 0.0.0.0        # serve listens on 127.0.0.1 unless told otherwise
+```
+
+Add your deployment URL to `cors_origins`:
 
 ```yaml
 cors_origins:

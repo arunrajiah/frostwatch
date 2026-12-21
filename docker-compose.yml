@@ -12,9 +12,12 @@ services:
       # Uncomment and set secrets here instead of in config.yaml if preferred:
       # - FROSTWATCH_SNOWFLAKE_PASSWORD=
       # - FROSTWATCH_LLM_API_KEY=
+      # Strongly recommended: anyone who can reach port 8000 can otherwise read
+      # your cost data and change settings. Generate one with `frostwatch token`.
+      # - FROSTWATCH_AUTH_TOKEN=
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/api/sync/status"]
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
       interval: 30s
       timeout: 5s
       retries: 3

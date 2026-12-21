@@ -16,6 +16,11 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 - **Teams and cost centers.** Map Snowflake users and roles to teams with a `teams:` list in `config.yaml` (or `FROSTWATCH_TEAMS` as JSON). Patterns are case-insensitive globs; a user match wins over a role match and the first matching team wins. A new **Teams** page shows each team's cost, share, queries, members, trend and daily budget use, with a daily chart and each team's top spenders. Spend that matches no team is shown as Unassigned. Accounts can set their own `teams:`. New endpoint: `GET /api/teams`. [Docs](docs/teams.md)
 
+### Security
+
+- **Optional access token for the web UI and API.** Until now, anyone who could reach a FrostWatch server could read its cost data and change its settings. Set `auth_token` (or `FROSTWATCH_AUTH_TOKEN`) and every `/api` request needs it. The browser gets a sign-in screen and a 30-day HttpOnly session cookie; scripts send `Authorization: Bearer <token>`. `frostwatch token` generates one. `GET /api/health` stays open for health checks, and the Docker images now use it. [Docs](docs/security.md)
+- **`frostwatch serve` now listens on `127.0.0.1` by default**, not every interface. Pass `--host 0.0.0.0` to serve other machines; FrostWatch warns at startup when it does that without a token. The Docker image is unchanged (it already passes `--host 0.0.0.0`), so set `FROSTWATCH_AUTH_TOKEN` there.
+
 ### Fixed
 
 - **Dashboard top users and user/role budgets undercounted spend.** They summed only cloud services credits from the 500 most expensive cached queries, leaving out warehouse compute, which is most of a user's cost. They now use the same attribution as the Users page (warehouse compute plus cloud services, over every query). Sync now stores spend per user, role, warehouse and day (taking the role from `QUERY_HISTORY`, since Snowflake's attribution view has no role column), which drives users, role budgets and teams alike. `GET /api/resource-monitors/budgets` now counts whole days: the last `days` days, today included.
