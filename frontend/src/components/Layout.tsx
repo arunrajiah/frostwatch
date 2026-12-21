@@ -110,9 +110,10 @@ export default function Layout({ children }: LayoutProps) {
   });
 
   async function handleSignOut() {
-    await signOut().catch(() => undefined);
-    queryClient.clear();
-    queryClient.invalidateQueries({ queryKey: AUTH_QUERY_KEY });
+    const status = await signOut().catch(() => null);
+    // Show the sign-in screen at once, then drop everything cached while signed in.
+    queryClient.setQueryData(AUTH_QUERY_KEY, status ?? { auth_required: true, authenticated: false });
+    queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== AUTH_QUERY_KEY[0] });
   }
 
   const lastSynced = syncStatus?.last_run_at
