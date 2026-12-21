@@ -7,7 +7,11 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [0.6.0] - Unreleased
+## [0.6.0] - 2026-12-21
+
+This release also includes the changes listed under 0.5.2, which was not published on its own.
+
+**Upgrading:** `frostwatch serve` now listens on `127.0.0.1` by default; pass `--host 0.0.0.0` to serve other machines, and set an access token when you do. Docker images are unaffected, but set `FROSTWATCH_AUTH_TOKEN` there too.
 
 ### Added
 
