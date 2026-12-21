@@ -46,4 +46,6 @@ FrostWatch is designed to run **inside your own infrastructure**. It makes outbo
 
 FrostWatch does **not** phone home, collect telemetry, or transmit data to any service operated by the maintainer.
 
-Credentials (Snowflake password, LLM API key) are stored in `~/.frostwatch/config.yaml` on the host filesystem. Protect that file with appropriate filesystem permissions (`chmod 600`).
+The web UI and API have no login unless you set `auth_token`. `frostwatch serve` listens only on `127.0.0.1` by default. Set a token whenever FrostWatch is reachable from other machines, including in Docker. See [docs/security.md](docs/security.md).
+
+Credentials (Snowflake password, LLM API key, access token) are stored in `~/.frostwatch/config.yaml` on the host filesystem. Protect that file with appropriate filesystem permissions (`chmod 600`).

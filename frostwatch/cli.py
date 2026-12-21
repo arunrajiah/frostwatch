@@ -24,16 +24,29 @@ console = Console()
 
 @app.command()
 def serve(
-    host: str = typer.Option("0.0.0.0", "--host", help="Bind host"),
+    host: str = typer.Option(
+        "127.0.0.1", "--host", help="Bind host (use 0.0.0.0 to listen on every interface)"
+    ),
     port: int = typer.Option(8000, "--port", "-p", help="Bind port"),
     reload: bool = typer.Option(False, "--reload", "-r", help="Enable auto-reload"),
 ) -> None:
     """Start the FrostWatch API server."""
     import uvicorn
 
+    from frostwatch.core.config import load_config
+
     console.print(
         f"[bold cyan]FrostWatch v{__version__}[/bold cyan] starting on http://{host}:{port}"
     )
+    if host not in ("127.0.0.1", "localhost", "::1") and not (
+        load_config().auth_token.get_secret_value()
+    ):
+        console.print(
+            "[bold yellow]Warning:[/bold yellow] listening on "
+            f"{host} with no access token. Anyone who can reach this port can read your "
+            "cost data and change settings. Set auth_token (generate one with "
+            "`frostwatch token`) or put FrostWatch behind a login proxy."
+        )
     uvicorn.run(
         "frostwatch.api.app:app",
         host=host,
@@ -41,6 +54,15 @@ def serve(
         reload=reload,
         log_level="info",
     )
+
+
+@app.command()
+def token() -> None:
+    """Print a new random access token for the auth_token setting."""
+    import secrets
+
+    console.print(secrets.token_urlsafe(32), soft_wrap=True, highlight=False)
+    console.print("Put it in config.yaml as auth_token, or set FROSTWATCH_AUTH_TOKEN.", style="dim")
 
 
 @app.command()

@@ -37,6 +37,7 @@ nav:
     - Installation: installation.md
     - Configuration: configuration.md
     - Several Snowflake accounts: multi-account.md
+    - Securing your install: security.md
   - Find savings:
     - Savings Advisor (frostwatch audit): savings-advisor.md
     - Quick Audit SQL (no install): quick-audit-sql.md

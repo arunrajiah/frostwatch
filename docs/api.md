@@ -1,6 +1,17 @@
 # REST API Reference
 
-FrostWatch exposes a REST API at `/api`. The interactive Swagger UI is available at `http://localhost:8000/docs`.
+FrostWatch exposes a REST API at `/api`. The interactive Swagger UI is available at `http://localhost:8000/api/docs`.
+
+## Authentication
+
+When `auth_token` is set, every request except `GET /api/health` and `/api/auth/*` needs the token. Without it the API returns `401`. Scripts send `Authorization: Bearer <token>`; the browser signs in once and uses a session cookie. See [Securing your install](security.md).
+
+| Endpoint | Description |
+|----------|-------------|
+| `GET /api/auth/status` | `{"auth_required": bool, "authenticated": bool}` |
+| `POST /api/auth/login` | Body `{"token": "..."}`. Sets the session cookie, or returns `401` for a wrong token. Limited to 10 a minute. |
+| `POST /api/auth/logout` | Clears the session cookie. |
+| `GET /api/health` | `{"status": "ok"}`, always open, for health checks. |
 
 ## Choosing an account
 

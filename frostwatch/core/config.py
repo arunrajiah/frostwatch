@@ -193,6 +193,10 @@ class FrostWatchConfig(BaseSettings):
     email_recipients: list[str] = []
 
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
+    # Access token for the web UI and API. Empty leaves them open to anyone who
+    # can reach the port: set one whenever FrostWatch listens beyond localhost.
+    # Generate one with `frostwatch token`. See docs/security.md.
+    auth_token: SecretStr = SecretStr("")
 
     # USD price per credit (legacy name kept for config compatibility).
     credits_per_dollar: float = 3.0
@@ -229,6 +233,14 @@ class FrostWatchConfig(BaseSettings):
 
     data_dir: Path = Path("~/.frostwatch").expanduser()
     db_path: Path = Path("")
+
+    @field_validator("auth_token")
+    @classmethod
+    def check_auth_token(cls, v: SecretStr) -> SecretStr:
+        value = v.get_secret_value().strip()
+        if value and len(value) < 16:
+            raise ValueError("auth_token must be at least 16 characters (try `frostwatch token`)")
+        return SecretStr(value)
 
     @field_validator("accounts", mode="before")
     @classmethod

@@ -15,6 +15,7 @@ import {
   PiggyBank,
   Layers,
   Users,
+  LogOut,
   Building2,
 } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -24,7 +25,10 @@ import {
   getAccounts,
   getSelectedAccount,
   setSelectedAccount,
+  getAuthStatus,
+  signOut,
 } from '../api/client';
+import { AUTH_QUERY_KEY } from './AuthGate';
 import { formatDistanceToNow } from 'date-fns';
 import clsx from 'clsx';
 
@@ -98,6 +102,19 @@ export default function Layout({ children }: LayoutProps) {
       setTimeout(() => setSyncMessage(null), 5000);
     },
   });
+
+  const { data: auth } = useQuery({
+    queryKey: AUTH_QUERY_KEY,
+    queryFn: getAuthStatus,
+    staleTime: Infinity,
+  });
+
+  async function handleSignOut() {
+    const status = await signOut().catch(() => null);
+    // Show the sign-in screen at once, then drop everything cached while signed in.
+    queryClient.setQueryData(AUTH_QUERY_KEY, status ?? { auth_required: true, authenticated: false });
+    queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== AUTH_QUERY_KEY[0] });
+  }
 
   const lastSynced = syncStatus?.last_run_at
     ? formatDistanceToNow(new Date(syncStatus.last_run_at), { addSuffix: true })
@@ -210,6 +227,15 @@ export default function Layout({ children }: LayoutProps) {
             />
             {syncMutation.isPending ? 'Syncing…' : 'Sync Now'}
           </button>
+
+          {auth?.auth_required && (
+            <button
+              onClick={handleSignOut}
+              className="w-full flex items-center justify-center gap-2 px-4 py-1.5 rounded-lg text-xs text-gray-500 hover:text-gray-300 hover:bg-gray-900 transition-colors"
+            >
+              <LogOut size={13} /> Sign out
+            </button>
+          )}
         </div>
       </aside>
 

@@ -134,9 +134,11 @@ pip install frostwatch
 frostwatch config init
 # Edit ~/.frostwatch/config.yaml with your credentials
 
-# Start the server
+# Start the server (listens on http://localhost:8000)
 frostwatch serve
 ```
+
+Running it on a server or in Docker? Set an access token first (`frostwatch token`, then `auth_token` in the config or `FROSTWATCH_AUTH_TOKEN`). Otherwise anyone who can reach the port can see your data. See [Securing your install](https://arunrajiah.github.io/frostwatch/security/).
 
 ### Option C - from source
 
@@ -226,6 +228,7 @@ frostwatch audit --demo      Same, on synthetic data
 frostwatch audit -o a.md     Markdown report (Slack, GitHub issues); .json also works
 frostwatch demo              Seed synthetic data and start server - no Snowflake needed
 frostwatch serve             Start the web server (default: http://localhost:8000)
+frostwatch token             Print a random access token for auth_token
 frostwatch serve --reload    Start with auto-reload for development
 frostwatch sync              Run a one-off Snowflake sync (every account, or --account NAME)
 frostwatch accounts          List the Snowflake accounts this install watches
