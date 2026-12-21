@@ -548,6 +548,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../security/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Securing your install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1047,6 +1075,17 @@
       Table of contents
     </label>
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#authentication" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Authentication
+      
+    </span>
+  </a>
+  
+</li>
       
         <li class="md-nav__item">
   <a href="#choosing-an-account" class="md-nav__link">
@@ -1862,6 +1901,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#authentication" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Authentication
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#choosing-an-account" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2566,7 +2616,35 @@
 
 
 <h1 id="rest-api-reference">REST API Reference</h1>
-<p>FrostWatch exposes a REST API at <code>/api</code>. The interactive Swagger UI is available at <code>http://localhost:8000/docs</code>.</p>
+<p>FrostWatch exposes a REST API at <code>/api</code>. The interactive Swagger UI is available at <code>http://localhost:8000/api/docs</code>.</p>
+<h2 id="authentication">Authentication</h2>
+<p>When <code>auth_token</code> is set, every request except <code>GET /api/health</code> and <code>/api/auth/*</code> needs the token. Without it the API returns <code>401</code>. Scripts send <code>Authorization: Bearer &lt;token&gt;</code>; the browser signs in once and uses a session cookie. See <a href="../security/">Securing your install</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Endpoint</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /api/auth/status</code></td>
+<td><code>{"auth_required": bool, "authenticated": bool}</code></td>
+</tr>
+<tr>
+<td><code>POST /api/auth/login</code></td>
+<td>Body <code>{"token": "..."}</code>. Sets the session cookie, or returns <code>401</code> for a wrong token. Limited to 10 a minute.</td>
+</tr>
+<tr>
+<td><code>POST /api/auth/logout</code></td>
+<td>Clears the session cookie.</td>
+</tr>
+<tr>
+<td><code>GET /api/health</code></td>
+<td><code>{"status": "ok"}</code>, always open, for health checks.</td>
+</tr>
+</tbody>
+</table>
 <h2 id="choosing-an-account">Choosing an account</h2>
 <p>When FrostWatch watches several Snowflake accounts, pick one per request with the
 <code>X-FrostWatch-Account: &lt;name&gt;</code> header or an <code>?account=&lt;name&gt;</code> query parameter.
