@@ -45,6 +45,8 @@ credits_per_dollar: 3.0           # USD per credit (legacy name). Adjust for you
 auth_token: ""                    # Access token for the UI and API. Set it whenever
                                   # FrostWatch is reachable beyond localhost.
                                   # Generate one with `frostwatch token`. Or FROSTWATCH_AUTH_TOKEN
+read_only: false                  # Viewer mode: the UI and API refuse every change.
+                                  # Or FROSTWATCH_READ_ONLY. See security.md
 cors_origins:
   - "http://localhost:5173"
   - "http://127.0.0.1:5173"

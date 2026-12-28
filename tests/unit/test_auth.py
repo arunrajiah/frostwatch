@@ -32,6 +32,7 @@ def test_without_a_token_the_api_stays_open(tmp_path, monkeypatch):
         assert client.get("/api/auth/status").json() == {
             "auth_required": False,
             "authenticated": True,
+            "read_only": False,
         }
 
 
@@ -62,7 +63,11 @@ def test_bearer_header(locked):
 
 
 def test_browser_sign_in_and_out(locked):
-    assert locked.get("/api/auth/status").json() == {"auth_required": True, "authenticated": False}
+    assert locked.get("/api/auth/status").json() == {
+        "auth_required": True,
+        "authenticated": False,
+        "read_only": False,
+    }
 
     assert locked.post("/api/auth/login", json={"token": "nope"}).status_code == 401
     assert COOKIE_NAME not in locked.cookies

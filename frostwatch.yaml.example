@@ -48,6 +48,10 @@ credits_per_dollar: 3.0
 # See docs/security.md.
 auth_token: ""
 
+# Viewer mode (or FROSTWATCH_READ_ONLY): people can see every page but nothing
+# can be changed, synced or generated from the UI or API. Edit this file instead.
+# read_only: true
+
 # Allowed CORS origins (comma-separated list for env var, or YAML list)
 # Add your deployment URL here when self-hosting (e.g. https://frostwatch.yourcompany.com)
 cors_origins:

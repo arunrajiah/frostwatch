@@ -6,9 +6,11 @@ FrostWatch exposes a REST API at `/api`. The interactive Swagger UI is available
 
 When `auth_token` is set, every request except `GET /api/health` and `/api/auth/*` needs the token. Without it the API returns `401`. Scripts send `Authorization: Bearer <token>`; the browser signs in once and uses a session cookie. See [Securing your install](security.md).
 
+When `read_only` is on, every `POST`, `PUT`, `PATCH` and `DELETE` except `/api/auth/*` returns `403`. See [Read-only viewer mode](security.md#read-only-viewer-mode).
+
 | Endpoint | Description |
 |----------|-------------|
-| `GET /api/auth/status` | `{"auth_required": bool, "authenticated": bool}` |
+| `GET /api/auth/status` | `{"auth_required": bool, "authenticated": bool, "read_only": bool}` |
 | `POST /api/auth/login` | Body `{"token": "..."}`. Sets the session cookie, or returns `401` for a wrong token. Limited to 10 a minute. |
 | `POST /api/auth/logout` | Clears the session cookie. |
 | `GET /api/health` | `{"status": "ok"}`, always open, for health checks. |

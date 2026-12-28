@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { READ_ONLY_TITLE, useReadOnly } from '../components/AuthGate';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   PiggyBank,
@@ -139,6 +140,7 @@ function FindingCard({ f, index }: { f: AdvisorFinding; index: number }) {
 }
 
 export default function Savings() {
+  const readOnly = useReadOnly();
   const qc = useQueryClient();
   const { data, isLoading, error } = useQuery({ queryKey: ['advisor'], queryFn: getAdvisor });
   const { data: history } = useQuery({
@@ -201,7 +203,8 @@ export default function Savings() {
           )}
           <button
             onClick={() => run.mutate()}
-            disabled={run.isPending}
+            disabled={run.isPending || readOnly}
+            title={readOnly ? READ_ONLY_TITLE : undefined}
             className="flex items-center gap-2 px-3 py-2 rounded-lg bg-frost-600 hover:bg-frost-500 text-sm text-white disabled:opacity-60"
           >
             <RefreshCw size={14} className={clsx(run.isPending && 'animate-spin')} />
@@ -270,7 +273,8 @@ export default function Savings() {
                 </p>
                 <button
                   onClick={() => explain.mutate()}
-                  disabled={explain.isPending}
+                  disabled={explain.isPending || readOnly}
+                  title={readOnly ? READ_ONLY_TITLE : undefined}
                   className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-gray-600 text-gray-200 hover:bg-gray-800 disabled:opacity-60"
                 >
                   <RefreshCw size={12} className={clsx(explain.isPending && 'animate-spin')} />

@@ -1,10 +1,36 @@
 import { useEffect, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { KeyRound, Wind } from "lucide-react";
+import { Eye, KeyRound, Wind } from "lucide-react";
 import { getAuthStatus, signIn, UNAUTHORIZED_EVENT } from "../api/client";
 
 export const AUTH_QUERY_KEY = ["authStatus"];
+
+/** True when the server runs in read-only viewer mode: hide or disable every change. */
+export function useReadOnly(): boolean {
+  const { data } = useQuery({
+    queryKey: AUTH_QUERY_KEY,
+    queryFn: getAuthStatus,
+    staleTime: Infinity,
+  });
+  return data?.read_only ?? false;
+}
+
+export const READ_ONLY_TITLE = "Read-only mode: changes are turned off on this install";
+
+/** A one-line notice for pages whose controls are disabled in read-only mode. */
+export function ReadOnlyNotice({ what }: { what: string }) {
+  if (!useReadOnly()) return null;
+  return (
+    <div className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-gray-800/60 border border-gray-700 text-sm text-gray-300">
+      <Eye size={15} className="text-frost-400 shrink-0" />
+      <span>
+        Read-only mode: {what} Ask whoever runs FrostWatch to change{" "}
+        <code>config.yaml</code>.
+      </span>
+    </div>
+  );
+}
 
 function SignIn() {
   const queryClient = useQueryClient();

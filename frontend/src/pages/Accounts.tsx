@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { READ_ONLY_TITLE, useReadOnly } from '../components/AuthGate';
 import { formatDistanceToNow } from 'date-fns';
 import { AlertTriangle, DollarSign, Layers, PiggyBank, RefreshCw, Zap } from 'lucide-react';
 import clsx from 'clsx';
@@ -24,6 +25,7 @@ function lastSync(a: AccountSummary) {
 }
 
 export default function Accounts() {
+  const readOnly = useReadOnly();
   const queryClient = useQueryClient();
   const { data, isLoading, error } = useQuery({ queryKey: ['accounts'], queryFn: getAccounts });
 
@@ -56,7 +58,8 @@ export default function Accounts() {
         </div>
         <button
           onClick={() => syncAll.mutate()}
-          disabled={syncAll.isPending}
+          disabled={syncAll.isPending || readOnly}
+          title={readOnly ? READ_ONLY_TITLE : undefined}
           className="flex items-center gap-2 px-4 py-2 rounded-lg bg-frost-500/10 text-frost-400 border border-frost-500/20 text-sm font-medium hover:bg-frost-500/20 disabled:opacity-60"
         >
           <RefreshCw size={15} className={clsx(syncAll.isPending && 'animate-spin')} />

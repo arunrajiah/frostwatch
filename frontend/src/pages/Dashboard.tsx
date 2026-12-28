@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { READ_ONLY_TITLE, useReadOnly } from '../components/AuthGate';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import {
   BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid,
@@ -64,6 +65,7 @@ function AnomalyRow({ anomaly }: { anomaly: AnomalyResponse }) {
 }
 
 export default function Dashboard() {
+  const readOnly = useReadOnly();
   const [reportResult, setReportResult] = useState<{ id: number; summary_text: string } | null>(null);
   const [reportError, setReportError] = useState<string | null>(null);
 
@@ -300,7 +302,8 @@ export default function Dashboard() {
           </div>
           <button
             onClick={() => reportMutation.mutate()}
-            disabled={reportMutation.isPending}
+            disabled={reportMutation.isPending || readOnly}
+            title={readOnly ? READ_ONLY_TITLE : undefined}
             className="flex items-center gap-2 px-4 py-2 rounded-lg bg-frost-500 text-white text-sm font-medium hover:bg-frost-600 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
           >
             {reportMutation.isPending ? (

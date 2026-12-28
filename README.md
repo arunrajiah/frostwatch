@@ -230,6 +230,7 @@ frostwatch demo              Seed synthetic data and start server - no Snowflake
 frostwatch serve             Start the web server (default: http://localhost:8000)
 frostwatch token             Print a random access token for auth_token
 frostwatch serve --reload    Start with auto-reload for development
+frostwatch serve --read-only Viewer mode: every page works, nothing can be changed
 frostwatch sync              Run a one-off Snowflake sync (every account, or --account NAME)
 frostwatch accounts          List the Snowflake accounts this install watches
 frostwatch team-digest       Send each team's weekly Slack digest now (--dry-run to preview)
