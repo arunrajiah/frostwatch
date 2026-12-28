@@ -9,6 +9,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-28
+
 **Upgrading:** run `frostwatch sync`, then sync dbt Cloud again if you use it. dbt costs stay empty or outdated until you do. Expect them to go up, and check `dbt_model_credit_threshold`: a value tuned to the old numbers is probably too low.
 
 ### Fixed
