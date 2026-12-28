@@ -108,6 +108,18 @@ def create_scheduler(config: FrostWatchConfig, app_state: Any) -> AsyncIOSchedul
         if current_config.email_smtp_host and current_config.email_recipients:
             await send_email_digest(current_config, report_text, cost_summary)
 
+        if any(t.slack_webhook_url for t in current_config.teams):
+            from frostwatch.alerts.team_digest import (
+                DIGEST_DAYS,
+                plan_team_digests,
+                send_team_digests,
+            )
+            from frostwatch.api.routes.users import _load
+
+            with use_account(account):
+                usage, metrics = await _load(DIGEST_DAYS)
+            await send_team_digests(plan_team_digests(current_config, usage, metrics, label))
+
     try:
         cron_trigger = _parse_cron(config.schedule_cron)
     except ValueError:

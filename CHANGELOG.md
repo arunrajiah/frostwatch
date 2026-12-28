@@ -7,6 +7,13 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- Weekly cost digest per team. Give a team a `slack_webhook_url` and it gets its own weekly Slack message with its cost, trend, budget use and top users, on the `schedule_cron` schedule. `frostwatch team-digest` sends the digests now, and `--dry-run` prints them instead. See [Teams](docs/teams.md#weekly-digest-per-team).
+- `frostwatch config show` lists how many teams are configured and how many have a digest.
+
 ## [0.6.0] - 2026-12-21
 
 This release also includes the changes listed under 0.5.2, which was not published on its own.

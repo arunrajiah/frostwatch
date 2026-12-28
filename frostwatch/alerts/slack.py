@@ -3,6 +3,13 @@ from __future__ import annotations
 import httpx
 
 
+async def post_slack(webhook_url: str, payload: dict) -> None:
+    """POST a Block Kit payload to a Slack incoming webhook."""
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        response = await client.post(webhook_url, json=payload)
+        response.raise_for_status()
+
+
 async def send_slack_digest(
     webhook_url: str,
     report_text: str,

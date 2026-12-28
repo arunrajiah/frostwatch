@@ -32,6 +32,8 @@ class TeamConfig(BaseModel):
     roles: list[str] = []
     # Daily credit budget for the whole team (optional).
     daily_budget: float | None = None
+    # Slack incoming webhook for this team's weekly digest (optional).
+    slack_webhook_url: str = ""
 
     @field_validator("name")
     @classmethod
@@ -47,6 +49,14 @@ class TeamConfig(BaseModel):
     @classmethod
     def clean_patterns(cls, v: list[str]) -> list[str]:
         return [p.strip() for p in v if p and p.strip()]
+
+    @field_validator("slack_webhook_url")
+    @classmethod
+    def check_webhook(cls, v: str) -> str:
+        v = v.strip()
+        if v and not v.startswith("https://"):
+            raise ValueError("slack_webhook_url must be an https:// Slack incoming webhook URL")
+        return v
 
     @field_validator("daily_budget")
     @classmethod

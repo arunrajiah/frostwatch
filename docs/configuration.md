@@ -61,6 +61,7 @@ teams:
     daily_budget: 60              # credits per day, optional
   - name: Analytics
     roles: [ANALYST, REPORTER]
+    slack_webhook_url: ""         # this team's weekly digest channel, optional
 ```
 
 ## LLM providers
