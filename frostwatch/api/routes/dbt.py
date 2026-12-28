@@ -15,11 +15,10 @@ POST /api/dbt/manifest             — Upload and parse a dbt manifest.json
 from __future__ import annotations
 
 import json
-from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from frostwatch.api.models import (
@@ -33,7 +32,8 @@ from frostwatch.api.models import (
 )
 from frostwatch.core.accounts import request_config
 from frostwatch.core.db import (
-    CachedQuery,
+    CachedDbtMinute,
+    CachedDbtModelUsage,
     DbtCloudRun,
     DbtModelMetadata,
     DbtModelThresholdAlert,
@@ -54,39 +54,31 @@ async def get_dbt_breakdown(
     """Return credit and performance breakdown by dbt model name."""
     config = request_config(request)
     credits_per_dollar: float = config.credits_per_dollar
-    cutoff = datetime.now(UTC) - timedelta(days=days)
+    cutoff = (datetime.now(UTC) - timedelta(days=days)).date()
 
     try:
         async with get_db() as session:
             result = await session.execute(
-                select(CachedQuery).where(
-                    CachedQuery.start_time >= cutoff,
-                    CachedQuery.dbt_model.isnot(None),
+                select(
+                    CachedDbtModelUsage.dbt_model,
+                    func.sum(CachedDbtModelUsage.credits_used),
+                    func.sum(CachedDbtModelUsage.query_count),
+                    func.sum(CachedDbtModelUsage.execution_time_ms),
                 )
+                .where(CachedDbtModelUsage.date >= cutoff)
+                .group_by(CachedDbtModelUsage.dbt_model)
             )
-            rows = result.scalars().all()
-
-        model_credits: dict[str, float] = defaultdict(float)
-        model_count: dict[str, int] = defaultdict(int)
-        model_exec_ms: dict[str, float] = defaultdict(float)
-
-        for q in rows:
-            model = q.dbt_model or ""
-            model_credits[model] += float(q.credits_used or 0)
-            model_count[model] += 1
-            model_exec_ms[model] += float(q.execution_time_ms or 0)
+            rows = result.all()
 
         results = [
             DbtModelAgg(
                 dbt_model=model,
-                total_credits=round(model_credits[model], 6),
-                total_cost_usd=round(model_credits[model] * credits_per_dollar, 4),
-                query_count=model_count[model],
-                avg_execution_ms=round(
-                    model_exec_ms[model] / model_count[model] if model_count[model] else 0, 2
-                ),
+                total_credits=round(credits, 6),
+                total_cost_usd=round(credits * credits_per_dollar, 4),
+                query_count=count,
+                avg_execution_ms=round(exec_ms / count if count else 0, 2),
             )
-            for model in model_credits
+            for model, credits, count, exec_ms in rows
         ]
         results.sort(key=lambda x: -x.total_credits)
         return results
@@ -410,18 +402,20 @@ async def sync_dbt_cloud(request: Request) -> DbtCloudSyncResponse:
     )
 
 
+def _utc_naive(value: datetime) -> datetime:
+    return value.astimezone(UTC).replace(tzinfo=None) if value.tzinfo else value
+
+
 async def _attribute_credits(started_at: datetime, finished_at: datetime) -> float:
-    """Sum credits of dbt-tagged queries that ran inside a given time window."""
+    """Sum credits of dbt model queries that started inside a run's time window."""
     async with get_db() as session:
-        result = await session.execute(
-            select(CachedQuery).where(
-                CachedQuery.dbt_model.isnot(None),
-                CachedQuery.start_time >= started_at,
-                CachedQuery.start_time <= finished_at,
+        total = await session.scalar(
+            select(func.sum(CachedDbtMinute.credits_used)).where(
+                CachedDbtMinute.minute >= _utc_naive(started_at).replace(second=0, microsecond=0),
+                CachedDbtMinute.minute <= _utc_naive(finished_at),
             )
         )
-        rows = result.scalars().all()
-    return sum(float(q.credits_used or 0) for q in rows)
+    return float(total or 0)
 
 
 # ── Manifest upload ───────────────────────────────────────────────────────────

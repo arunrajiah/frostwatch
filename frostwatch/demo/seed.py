@@ -10,10 +10,12 @@ import random
 from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy import text
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from frostwatch.core.config import FrostWatchConfig
 from frostwatch.core.db import (
     AnomalyRecord,
+    CachedDbtModelUsage,
     DbtCloudRun,
     DbtModelMetadata,
     DbtModelThresholdAlert,
@@ -336,6 +338,29 @@ async def seed_demo(config: FrostWatchConfig, days: int = 35) -> None:
                     ":start_time, :end_time, :query_text, :query_tag, :dbt_model, :status, :synced_at)"
                 ),
                 q,
+            )
+
+    # ── dbt model daily usage (dbt Models page) ────────────────────────────
+    dbt_usage: dict[tuple[str, date], list[float]] = {}
+    for q in queries:
+        if q["dbt_model"]:
+            totals = dbt_usage.setdefault((q["dbt_model"], q["start_time"].date()), [0, 0.0, 0.0])
+            totals[0] += 1
+            totals[1] += q["execution_time_ms"]
+            totals[2] += q["credits_used"]
+    async with get_db() as session:
+        for (model, day), (count, exec_ms, credits) in dbt_usage.items():
+            await session.execute(
+                sqlite_insert(CachedDbtModelUsage)
+                .values(
+                    dbt_model=model,
+                    date=day,
+                    query_count=int(count),
+                    execution_time_ms=exec_ms,
+                    credits_used=credits,
+                    synced_at=synced_at,
+                )
+                .on_conflict_do_nothing()
             )
 
     # ── Per-user daily usage (Users page) ──────────────────────────────────

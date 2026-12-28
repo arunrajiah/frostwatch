@@ -20,7 +20,7 @@ Then keep it fixed. FrostWatch connects to your Snowflake account, pulls from `S
 - 📉 **Week-over-week regression detection** — flag query patterns that became more expensive this week vs last (medium / high / critical)
 - 📈 **Cost forecasting** — per-warehouse credit projections using linear regression on historical data
 - ✏️ **AI query rewrites** — LLM-powered optimized SQL, root-cause analysis, and estimated savings for any expensive query
-- 📦 **dbt model costs** — per-model credit and performance breakdown parsed from `query_tag`
+- 📦 **dbt model costs** — credits and performance per model, read from the comment dbt adds to every query
 - 📬 **Weekly digest** delivered to Slack or email
 - 🔌 **REST API** for integration with your own tooling
 
