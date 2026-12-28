@@ -961,6 +961,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#weekly-digest-per-team" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Weekly digest per team
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#api" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1394,6 +1405,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#weekly-digest-per-team" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Weekly digest per team
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#api" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1494,6 +1516,33 @@
 <p><code>daily_budget</code> is in credits per day. The <strong>Budget</strong> column scales it to the selected period (a 40 credit daily budget is 280 credits over 7 days) and turns amber above 80% and red above 100%.</p>
 <h2 id="trend">Trend</h2>
 <p>The <strong>vs prior</strong> column compares the period with the one before it. It works the same way as on the <a href="../user-costs/#trend">Users page</a>, so it is shown for the 7 and 14 day views.</p>
+<h2 id="weekly-digest-per-team">Weekly digest per team</h2>
+<p>Each team can get its own weekly cost summary in its own Slack channel. Add a Slack <a href="https://api.slack.com/messaging/webhooks">incoming webhook</a> for the team's channel:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">teams</span><span class="p">:</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Data Platform</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="nt">users</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">DBT_SVC</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"LOADER_*"</span><span class="p p-Indicator">]</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">    </span><span class="nt">daily_budget</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">60</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">    </span><span class="nt">slack_webhook_url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://hooks.slack.com/services/T000/B000/XXXX</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Analytics</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">    </span><span class="nt">roles</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">ANALYST</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">REPORTER</span><span class="p p-Indicator">]</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">    </span><span class="nt">slack_webhook_url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://hooks.slack.com/services/T000/B000/YYYY</span>
+</code></pre></div>
+<p>The digest covers the last 7 days and shows the team's:</p>
+<ul>
+<li>credits and estimated cost</li>
+<li>change against the week before</li>
+<li>share of the account's user spend</li>
+<li>use of its weekly budget (7 times <code>daily_budget</code>), flagged when over</li>
+<li>top 5 users</li>
+</ul>
+<p>A team only ever sees its own users. Idle warehouse time and Unassigned spend are not sent to any team; they stay in the account-wide report.</p>
+<p>The digests go out on the same schedule as the weekly report (<code>schedule_cron</code>, Monday 8am by default), right after its sync, while <code>frostwatch serve</code> is running. Teams without a <code>slack_webhook_url</code> get no digest. If one team's webhook fails, the others are still sent, and the failure is logged without the webhook URL.</p>
+<p>To check the messages before the first run, or to send them now from the data already synced:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>frostwatch<span class="w"> </span>team-digest<span class="w"> </span>--dry-run<span class="w">   </span><span class="c1"># print each team's message, send nothing</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>frostwatch<span class="w"> </span>team-digest<span class="w">             </span><span class="c1"># send them now</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>frostwatch<span class="w"> </span>team-digest<span class="w"> </span>-a<span class="w"> </span>prod<span class="w">     </span><span class="c1"># one account only</span>
+</code></pre></div>
+<p>Webhook URLs are secrets: anyone who has one can post to that channel. Keep <code>config.yaml</code> private, or pass the teams through <code>FROSTWATCH_TEAMS</code>.</p>
 <h2 id="api">API</h2>
 <p><code>GET /api/teams?days=30</code> returns the same data. See the <a href="../api/#teams">API reference</a>.</p>
 <h2 id="try-it">Try it</h2>
