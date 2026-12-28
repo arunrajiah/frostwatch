@@ -111,6 +111,65 @@ def sync(
     asyncio.run(_run())
 
 
+@app.command("team-digest")
+def team_digest(
+    account: str = typer.Option(
+        "", "--account", "-a", help="Only this configured account (default: all)"
+    ),
+    dry_run: bool = typer.Option(
+        False, "--dry-run", help="Print each team's message instead of sending it"
+    ),
+) -> None:
+    """Send the weekly cost digest to each team's Slack channel now (uses synced data)."""
+    import json
+
+    from frostwatch.alerts.team_digest import DIGEST_DAYS, plan_team_digests, send_team_digests
+    from frostwatch.api.routes.users import _load
+    from frostwatch.core.accounts import get_account, list_accounts, use_account
+    from frostwatch.core.config import load_config
+    from frostwatch.core.db import init_db
+
+    config = load_config()
+    try:
+        accounts = [get_account(config, account)] if account else list_accounts(config)
+    except KeyError as exc:
+        console.print(f"[red]{exc.args[0]}[/red]")
+        raise typer.Exit(code=1) from exc
+    many = len(accounts) > 1
+
+    async def _run() -> bool:
+        failed = False
+        planned = 0
+        for acct in accounts:
+            label = acct.label if many else None
+            await init_db(acct.db_path, acct.name)
+            with use_account(acct.name):
+                usage, metrics = await _load(DIGEST_DAYS)
+            digests = plan_team_digests(acct.config, usage, metrics, label)
+            planned += len(digests)
+            if dry_run:
+                for d in digests:
+                    console.rule(f"{acct.label}: {d.team}" if many else d.team)
+                    console.print_json(json.dumps(d.payload))
+                continue
+            for r in await send_team_digests(digests):
+                prefix = f"{acct.label}: " if many else ""
+                if r.sent:
+                    console.print(f"[green]Sent[/green] {prefix}{r.team}")
+                else:
+                    failed = True
+                    console.print(f"[red]Failed[/red] {prefix}{r.team}: {r.error}")
+        if planned == 0:
+            console.print(
+                "[yellow]No team has a slack_webhook_url. Add one under teams: in "
+                "config.yaml (see docs/teams.md).[/yellow]"
+            )
+        return failed
+
+    if asyncio.run(_run()):
+        raise typer.Exit(code=1)
+
+
 @app.command("accounts")
 def accounts_cmd() -> None:
     """List the Snowflake accounts this install watches."""
@@ -219,6 +278,13 @@ def config_show() -> None:
         ("email_smtp_port", str(config.email_smtp_port)),
         ("email_smtp_user", config.email_smtp_user or "(not set)"),
         ("email_recipients", ", ".join(config.email_recipients) or "(none)"),
+        (
+            "teams",
+            f"{len(config.teams)} configured, "
+            f"{sum(1 for t in config.teams if t.slack_webhook_url)} with a Slack digest"
+            if config.teams
+            else "(none)",
+        ),
         ("credits_per_dollar", str(config.credits_per_dollar)),
         ("schedule_cron", config.schedule_cron),
         ("alert_threshold_multiplier", str(config.alert_threshold_multiplier)),

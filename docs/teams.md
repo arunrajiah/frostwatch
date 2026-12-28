@@ -81,6 +81,43 @@ Teams can be added or changed at any time. Sync stores spend per user, role, war
 
 The **vs prior** column compares the period with the one before it. It works the same way as on the [Users page](user-costs.md#trend), so it is shown for the 7 and 14 day views.
 
+## Weekly digest per team
+
+Each team can get its own weekly cost summary in its own Slack channel. Add a Slack [incoming webhook](https://api.slack.com/messaging/webhooks) for the team's channel:
+
+```yaml
+teams:
+  - name: Data Platform
+    users: [DBT_SVC, "LOADER_*"]
+    daily_budget: 60
+    slack_webhook_url: https://hooks.slack.com/services/T000/B000/XXXX
+  - name: Analytics
+    roles: [ANALYST, REPORTER]
+    slack_webhook_url: https://hooks.slack.com/services/T000/B000/YYYY
+```
+
+The digest covers the last 7 days and shows the team's:
+
+- credits and estimated cost
+- change against the week before
+- share of the account's user spend
+- use of its weekly budget (7 times `daily_budget`), flagged when over
+- top 5 users
+
+A team only ever sees its own users. Idle warehouse time and Unassigned spend are not sent to any team; they stay in the account-wide report.
+
+The digests go out on the same schedule as the weekly report (`schedule_cron`, Monday 8am by default), right after its sync, while `frostwatch serve` is running. Teams without a `slack_webhook_url` get no digest. If one team's webhook fails, the others are still sent, and the failure is logged without the webhook URL.
+
+To check the messages before the first run, or to send them now from the data already synced:
+
+```bash
+frostwatch team-digest --dry-run   # print each team's message, send nothing
+frostwatch team-digest             # send them now
+frostwatch team-digest -a prod     # one account only
+```
+
+Webhook URLs are secrets: anyone who has one can post to that channel. Keep `config.yaml` private, or pass the teams through `FROSTWATCH_TEAMS`.
+
 ## API
 
 `GET /api/teams?days=30` returns the same data. See the [API reference](api.md#teams).

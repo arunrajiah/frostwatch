@@ -232,6 +232,7 @@ frostwatch token             Print a random access token for auth_token
 frostwatch serve --reload    Start with auto-reload for development
 frostwatch sync              Run a one-off Snowflake sync (every account, or --account NAME)
 frostwatch accounts          List the Snowflake accounts this install watches
+frostwatch team-digest       Send each team's weekly Slack digest now (--dry-run to preview)
 frostwatch config init       Create ~/.frostwatch/config.yaml from the example
 frostwatch config show       Print current config (secrets masked)
 frostwatch version           Print version
