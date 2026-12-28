@@ -87,8 +87,8 @@ Useful for platform teams managing multiple Snowflake accounts.
 - [x] Multi-account support (one FrostWatch instance, N accounts, with an account switcher and an All accounts view) (v0.6.0)
 - [x] Per-user cost attribution dashboard, with idle warehouse time kept separate (v0.6.0)
 - [x] Team/cost-center tagging via configurable role or tag mapping (users and roles; query tags not yet)
-- [x] Weekly cost digest per team, sent to different Slack channels
-- [x] Read-only viewer mode (no config changes from the UI)
+- [x] Weekly cost digest per team, sent to different Slack channels (v0.7.0)
+- [x] Read-only viewer mode (no config changes from the UI) (v0.7.0)
 - [ ] SSO / OIDC authentication
 
 ---
