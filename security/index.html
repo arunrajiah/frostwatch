@@ -642,6 +642,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#read-only-viewer-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Read-only viewer mode
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#other-good-practice" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1261,6 +1272,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#read-only-viewer-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Read-only viewer mode
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#other-good-practice" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1322,6 +1344,45 @@
 </ul>
 <p>These paths stay open without a token: <code>GET /api/health</code> (for container health checks) and the sign-in endpoints under <code>/api/auth/</code>. Everything else under <code>/api</code>, including the API docs at <code>/api/docs</code>, needs the token.</p>
 <p>There is one token for the whole install, shared by everyone who uses it. For per-person logins or SSO, put FrostWatch behind your company's login proxy, such as oauth2-proxy, Cloudflare Access, Google IAP or your ingress controller's auth. Keep a token set as well.</p>
+<h2 id="read-only-viewer-mode">Read-only viewer mode</h2>
+<p>Turn on read-only mode when people should see the dashboards but not change anything from the browser:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nt">read_only</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</code></pre></div>
+<p>Or set <code>FROSTWATCH_READ_ONLY=true</code>, or start with <code>frostwatch serve --read-only</code>.</p>
+<p>In read-only mode the API refuses every <code>POST</code>, <code>PUT</code>, <code>PATCH</code> and <code>DELETE</code> under <code>/api</code> with <code>403</code>, except signing in and out. That turns off:</p>
+<table>
+<thead>
+<tr>
+<th>Action</th>
+<th>Why it is locked</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Saving settings and testing connections</td>
+<td>Changes the install's config</td>
+</tr>
+<tr>
+<td>Sync now (one account or all)</td>
+<td>Runs queries on Snowflake, which uses credits</td>
+</tr>
+<tr>
+<td>Run the scheduled report now</td>
+<td>Sends Slack and email messages</td>
+</tr>
+<tr>
+<td>Generate a report, run the savings advisor, explain in plain English, query rewrites</td>
+<td>Can call your LLM provider, which can cost money</td>
+</tr>
+<tr>
+<td>Uploading a dbt manifest, syncing dbt Cloud</td>
+<td>Changes stored data</td>
+</tr>
+</tbody>
+</table>
+<p>Every page still loads, with the same data. The UI shows a <strong>Read-only</strong> badge and disables the buttons above. The scheduler keeps syncing and sending digests on its own schedule.</p>
+<p>The setting lives only in <code>config.yaml</code> or the environment. The settings API does not accept it, so nobody can turn it off from the browser. To change anything, edit <code>config.yaml</code> and restart FrostWatch.</p>
+<p>Read-only mode is not a login. It applies to everyone who can open the install, so keep an access token set as well when FrostWatch is reachable beyond localhost. <code>frostwatch demo --read-only</code> is handy for a public demo.</p>
 <h2 id="other-good-practice">Other good practice</h2>
 <ul>
 <li>Serve FrostWatch over HTTPS, for example behind a reverse proxy, whenever it is reachable beyond one machine. Otherwise the token and your data cross the network in plain text.</li>

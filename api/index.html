@@ -2619,6 +2619,7 @@
 <p>FrostWatch exposes a REST API at <code>/api</code>. The interactive Swagger UI is available at <code>http://localhost:8000/api/docs</code>.</p>
 <h2 id="authentication">Authentication</h2>
 <p>When <code>auth_token</code> is set, every request except <code>GET /api/health</code> and <code>/api/auth/*</code> needs the token. Without it the API returns <code>401</code>. Scripts send <code>Authorization: Bearer &lt;token&gt;</code>; the browser signs in once and uses a session cookie. See <a href="../security/">Securing your install</a>.</p>
+<p>When <code>read_only</code> is on, every <code>POST</code>, <code>PUT</code>, <code>PATCH</code> and <code>DELETE</code> except <code>/api/auth/*</code> returns <code>403</code>. See <a href="../security/#read-only-viewer-mode">Read-only viewer mode</a>.</p>
 <table>
 <thead>
 <tr>
@@ -2629,7 +2630,7 @@
 <tbody>
 <tr>
 <td><code>GET /api/auth/status</code></td>
-<td><code>{"auth_required": bool, "authenticated": bool}</code></td>
+<td><code>{"auth_required": bool, "authenticated": bool, "read_only": bool}</code></td>
 </tr>
 <tr>
 <td><code>POST /api/auth/login</code></td>
