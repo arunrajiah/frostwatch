@@ -107,6 +107,30 @@ class CachedUsage(Base):
     synced_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
 
 
+class CachedDbtModelUsage(Base):
+    """Cost of every query dbt ran for a model, per model and day."""
+
+    __tablename__ = "cached_dbt_model_usage"
+    __table_args__ = (UniqueConstraint("dbt_model", "date", name="uq_dbt_model_date"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    dbt_model: Mapped[str] = mapped_column(String(256), nullable=False, index=True)
+    date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    query_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    execution_time_ms: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    credits_used: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    synced_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
+class CachedDbtMinute(Base):
+    """Credits of all dbt model queries started in a minute (UTC), to cost dbt Cloud runs."""
+
+    __tablename__ = "cached_dbt_minutes"
+
+    minute: Mapped[datetime] = mapped_column(DateTime, primary_key=True)
+    credits_used: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+
+
 class AnomalyRecord(Base):
     __tablename__ = "anomalies"
 

@@ -82,7 +82,7 @@ frostwatch demo        # full UI with 35 days of synthetic data, no Snowflake ne
 **Find what's driving spend**
 
 - **Cost breakdown** by warehouse, user, role, and query tag, updated on a schedule you control
-- **dbt model attribution**: per-model credit, USD cost, and performance parsed from `query_tag`
+- **dbt model attribution**: credits, USD cost and performance per model, read from the comment dbt adds to every query (or your `query_tag`)
 - **dbt Cloud integration**: run metadata, cost by job and environment, model spend threshold alerts, and manifest.json enrichment (owner, description, materialization, tags)
 - **Query fingerprinting**: group near-identical queries by SQL pattern and surface the patterns that drive the most spend
 - **Week-over-week regression detection**: flag query patterns that got more expensive this week (medium / high / critical severity)

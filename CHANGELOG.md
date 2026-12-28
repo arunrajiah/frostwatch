@@ -9,6 +9,16 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+**Upgrading:** run `frostwatch sync`, then sync dbt Cloud again if you use it. dbt costs stay empty or outdated until you do. Expect them to go up, and check `dbt_model_credit_threshold`: a value tuned to the old numbers is probably too low.
+
+### Fixed
+
+- **dbt model, job and environment costs were far too low.** They counted only cloud services credits and left out warehouse compute. They now use Snowflake's per-query compute attribution plus cloud services, or an estimate from metered credits when that view is not available. Spend threshold alerts and the credits on the Queries page had the same problem and are fixed too.
+- dbt totals now cover every dbt model query, not only those among the `snowflake_query_limit` most expensive queries.
+- dbt models are found from the comment dbt appends to every query. Before, FrostWatch only read `query_tag`, which dbt does not set by default, so many projects showed no models. The docs wrongly said dbt sets it.
+- Versioned dbt models show as `orders.v2` instead of `v2`.
+- Threshold alerts also check yesterday, because Snowflake's usage data arrives late, and a model gets one alert per day instead of one per sync.
+
 ## [0.7.0] - 2026-12-28
 
 Finishes the team features planned for v0.6: a weekly cost digest for each team, and a read-only mode for sharing dashboards safely.

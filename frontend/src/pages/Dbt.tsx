@@ -94,9 +94,9 @@ export default function Dbt() {
           <Package size={40} className="text-gray-600" />
           <p className="text-gray-400 font-medium">No dbt queries found</p>
           <p className="text-gray-500 text-sm max-w-sm">
-            FrostWatch detects dbt models by parsing the <code className="bg-gray-800 px-1 rounded">query_tag</code> field
-            set by dbt on every Snowflake query. Make sure your dbt profile has{' '}
-            <code className="bg-gray-800 px-1 rounded">query_tag</code> enabled.
+            FrostWatch reads the model name from the comment dbt adds to every query, or from your{' '}
+            <code className="bg-gray-800 px-1 rounded">query_tag</code> if it holds dbt metadata. Run a sync, and check
+            that <code className="bg-gray-800 px-1 rounded">query-comment</code> is not turned off in your dbt project.
           </p>
         </div>
       )}

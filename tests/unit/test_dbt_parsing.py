@@ -52,3 +52,35 @@ from frostwatch.api.routes.sync import _extract_dbt_model
 )
 def test_extract_dbt_model(query_tag: str | None, expected: str | None) -> None:
     assert _extract_dbt_model(query_tag) == expected
+
+
+_COMMENT = (
+    '/* {"app": "dbt", "dbt_version": "1.10.0", "profile_name": "p", "target_name": "prod", '
+    '"node_id": "%s"} */'
+)
+
+
+@pytest.mark.parametrize(
+    "query_tag, query_text, expected",
+    [
+        # dbt's default on Snowflake: no query_tag, metadata in an appended comment
+        ("", "select 1\n" + _COMMENT % "model.shop.orders", "orders"),
+        # dbt-query-tags: the tag has no node_id, so the comment is used
+        (
+            '{"app": "dbt", "is_incremental": true}',
+            "select 1\n" + _COMMENT % "model.shop.orders",
+            "orders",
+        ),
+        # A team's own plain-text tag does not hide the comment
+        ("etl", "select 1\n" + _COMMENT % "model.shop.orders", "orders"),
+        # Versioned models keep their version
+        ("", "select 1\n" + _COMMENT % "model.shop.orders.v2", "orders.v2"),
+        # Tests are not models
+        ("", "select 1\n" + _COMMENT % "test.shop.not_null_orders_id.abc123", None),
+        # Not dbt
+        ("", 'select \'{"node_id": "model.shop.orders"}\'', None),
+        ("", "select 1", None),
+    ],
+)
+def test_extract_dbt_model_from_comment(query_tag, query_text, expected) -> None:
+    assert _extract_dbt_model(query_tag, query_text) == expected

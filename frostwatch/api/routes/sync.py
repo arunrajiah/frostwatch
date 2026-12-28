@@ -2,10 +2,13 @@ from __future__ import annotations
 
 import contextlib
 import json
-from datetime import UTC, date, datetime
+import logging
+import re
+from collections import defaultdict
+from datetime import UTC, date, datetime, time, timedelta
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
-from sqlalchemy import desc, select
+from sqlalchemy import delete, desc, select
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from frostwatch.analysis.anomaly import detect_anomalies
@@ -14,6 +17,8 @@ from frostwatch.api.models import SyncStatus
 from frostwatch.core.accounts import request_config, use_account
 from frostwatch.core.db import (
     AnomalyRecord,
+    CachedDbtMinute,
+    CachedDbtModelUsage,
     CachedQuery,
     CachedUsage,
     CachedWarehouseMetric,
@@ -25,6 +30,9 @@ from frostwatch.core.db import (
 )
 from frostwatch.snowflake.queries import (
     ATTRIBUTION_SQL,
+    DBT_USAGE_ESTIMATED_SQL,
+    DBT_USAGE_SQL,
+    QUERY_HISTORY_ESTIMATED_SQL,
     QUERY_HISTORY_SQL,
     RESOURCE_MONITORS_SQL,
     USAGE_SQL,
@@ -32,6 +40,7 @@ from frostwatch.snowflake.queries import (
 )
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 # Accounts with a sync in progress (one sync per account at a time).
 _running_accounts: set[str] = set()
@@ -64,8 +73,11 @@ async def _run_sync(config, snowflake_client, llm_provider=None) -> None:
 
     try:
         query_limit = getattr(config, "snowflake_query_limit", 500)
-        query_rows = await snowflake_client.execute(
-            QUERY_HISTORY_SQL, {"days": 30, "limit": query_limit}
+        query_rows = await _execute_costed(
+            snowflake_client,
+            QUERY_HISTORY_SQL,
+            QUERY_HISTORY_ESTIMATED_SQL,
+            {"days": 30, "limit": query_limit},
         )
         metric_rows = await snowflake_client.execute(WAREHOUSE_METERING_SQL, {"days": 30})
         try:
@@ -79,6 +91,7 @@ async def _run_sync(config, snowflake_client, llm_provider=None) -> None:
         async with get_db() as session:
             for row in query_rows:
                 raw_tag = str(row.get("QUERY_TAG") or row.get("query_tag") or "")
+                query_text = str(row.get("QUERY_TEXT") or row.get("query_text") or "")
                 stmt = sqlite_insert(CachedQuery).values(
                     query_id=str(row.get("QUERY_ID") or row.get("query_id", "")),
                     warehouse_name=row.get("WAREHOUSE_NAME") or row.get("warehouse_name"),
@@ -99,9 +112,9 @@ async def _run_sync(config, snowflake_client, llm_provider=None) -> None:
                     credits_used=_to_float(row.get("CREDITS_USED") or row.get("credits_used")),
                     start_time=row.get("START_TIME") or row.get("start_time"),
                     end_time=row.get("END_TIME") or row.get("end_time"),
-                    query_text=str(row.get("QUERY_TEXT") or row.get("query_text") or ""),
+                    query_text=query_text,
                     query_tag=raw_tag,
-                    dbt_model=_extract_dbt_model(raw_tag),
+                    dbt_model=_extract_dbt_model(raw_tag, query_text),
                     status=str(row.get("STATUS") or row.get("status") or ""),
                     synced_at=synced_at,
                 )
@@ -154,6 +167,12 @@ async def _run_sync(config, snowflake_client, llm_provider=None) -> None:
         # ── Per-user/role usage (best effort: never fails the sync) ────────
         with contextlib.suppress(Exception):
             rows_synced += await _sync_usage(snowflake_client, synced_at)
+
+        # ── dbt model usage (best effort: never fails the sync) ────────────
+        try:
+            rows_synced += await _sync_dbt_usage(snowflake_client, synced_at)
+        except Exception:
+            logger.warning("Could not sync dbt model usage", exc_info=True)
 
         # ── Resource monitors ──────────────────────────────────────────────
         if monitor_rows:
@@ -358,72 +377,165 @@ async def _sync_usage(snowflake_client, synced_at: datetime, days: int = 30) -> 
     return count
 
 
-async def _check_dbt_thresholds(threshold: float, now: datetime) -> None:
-    """Fire threshold alerts for any dbt model that exceeded *threshold* credits today."""
-    from collections import defaultdict
+async def _execute_costed(snowflake_client, sql: str, estimated_sql: str, params: dict) -> list:
+    """Run *sql*, or *estimated_sql* when QUERY_ATTRIBUTION_HISTORY is not readable."""
+    try:
+        return await snowflake_client.execute(sql, params)
+    except Exception:
+        return await snowflake_client.execute(estimated_sql, params)
 
-    period_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    period_end = now
+
+async def _sync_dbt_usage(snowflake_client, synced_at: datetime, days: int = 30) -> int:
+    """Replace the last *days* days of dbt cost, per model and day and per minute."""
+    rows = await _execute_costed(
+        snowflake_client, DBT_USAGE_SQL, DBT_USAGE_ESTIMATED_SQL, {"days": days}
+    )
+    models: dict[tuple[str, date], list[float]] = defaultdict(lambda: [0.0, 0.0, 0.0])
+    minutes: dict[datetime, float] = defaultdict(float)
+    for raw in rows:
+        row = {str(k).lower(): v for k, v in raw.items()}
+        credits = _to_float(row.get("credits_used")) or 0.0
+        node_id, usage_date, minute = (
+            row.get("node_id"),
+            row.get("usage_date"),
+            row.get("usage_minute"),
+        )
+        if node_id is None:
+            if minute is not None:
+                if isinstance(minute, str):
+                    minute = datetime.fromisoformat(minute)
+                minutes[minute.replace(tzinfo=None)] += credits
+            continue
+        model = _model_name(str(node_id))
+        if model is None or usage_date is None:
+            continue
+        if isinstance(usage_date, datetime):
+            usage_date = usage_date.date()
+        elif isinstance(usage_date, str):
+            usage_date = date.fromisoformat(usage_date[:10])
+        totals = models[(model, usage_date)]
+        totals[0] += _to_float(row.get("query_count")) or 0.0
+        totals[1] += _to_float(row.get("execution_time_ms")) or 0.0
+        totals[2] += credits
 
     async with get_db() as session:
+        if models:
+            first_day = min(d for _, d in models)
+            await session.execute(
+                delete(CachedDbtModelUsage).where(CachedDbtModelUsage.date >= first_day)
+            )
+            session.add_all(
+                CachedDbtModelUsage(
+                    dbt_model=model,
+                    date=day,
+                    query_count=int(count),
+                    execution_time_ms=exec_ms,
+                    credits_used=credits,
+                    synced_at=synced_at,
+                )
+                for (model, day), (count, exec_ms, credits) in models.items()
+            )
+        if minutes:
+            await session.execute(
+                delete(CachedDbtMinute).where(CachedDbtMinute.minute >= min(minutes))
+            )
+            session.add_all(
+                CachedDbtMinute(minute=minute, credits_used=credits)
+                for minute, credits in minutes.items()
+            )
+    return len(models)
+
+
+async def _check_dbt_thresholds(threshold: float, now: datetime) -> None:
+    """Record each dbt model that used more than *threshold* credits in a day.
+
+    Snowflake's usage views lag by hours, so yesterday is checked again as well as
+    today. A model has one alert per day; later syncs update its credits.
+    """
+    today = now.date()
+    async with get_db() as session:
         result = await session.execute(
-            select(CachedQuery).where(
-                CachedQuery.dbt_model.isnot(None),
-                CachedQuery.start_time >= period_start,
-                CachedQuery.start_time <= period_end,
+            select(CachedDbtModelUsage).where(
+                CachedDbtModelUsage.date >= today - timedelta(days=1),
+                CachedDbtModelUsage.credits_used > threshold,
             )
         )
-        rows = result.scalars().all()
+        for usage in result.scalars().all():
+            period_start = datetime.combine(usage.date, time.min)
+            existing = (
+                (
+                    await session.execute(
+                        select(DbtModelThresholdAlert).where(
+                            DbtModelThresholdAlert.dbt_model == usage.dbt_model,
+                            DbtModelThresholdAlert.period_start == period_start,
+                        )
+                    )
+                )
+                .scalars()
+                .first()
+            )
+            period_end = min(now.replace(tzinfo=None), period_start + timedelta(days=1))
+            credits = round(usage.credits_used, 6)
+            if existing is not None:
+                existing.credits_used = credits
+                existing.period_end = period_end
+                continue
+            session.add(
+                DbtModelThresholdAlert(
+                    detected_at=now,
+                    dbt_model=usage.dbt_model,
+                    period_start=period_start,
+                    period_end=period_end,
+                    credits_used=credits,
+                    threshold=threshold,
+                )
+            )
 
-    model_credits: dict[str, float] = defaultdict(float)
-    for q in rows:
-        model_credits[q.dbt_model or ""] += float(q.credits_used or 0)
 
-    alerts = [
-        DbtModelThresholdAlert(
-            detected_at=now,
-            dbt_model=model,
-            period_start=period_start,
-            period_end=period_end,
-            credits_used=round(credits, 6),
-            threshold=threshold,
-        )
-        for model, credits in model_credits.items()
-        if credits > threshold
-    ]
-
-    if alerts:
-        async with get_db() as session:
-            for alert in alerts:
-                session.add(alert)
+_DBT_APP = re.compile(r'"app": *"dbt')
+_DBT_NODE_ID = re.compile(r'"node_id": *"([^"]+)"')
 
 
-def _extract_dbt_model(query_tag: str | None) -> str | None:
-    """Parse dbt model name from Snowflake query_tag JSON.
+def _model_name(node_id: str) -> str | None:
+    """``model.project.orders`` -> ``orders``; versioned models keep it: ``orders.v2``."""
+    parts = node_id.split(".", 2)
+    if len(parts) < 3 or parts[0] != "model":
+        return None
+    return parts[2] or None
 
-    dbt sets query_tag to JSON such as:
-      {"app": "dbt", "node_id": "model.project.model_name", ...}
-    or nested:
-      {"dbt_snowflake_query_tags": {"app": "dbt", "node_id": "model.project.model_name"}}
+
+def _extract_dbt_model(query_tag: str | None, query_text: str | None = None) -> str | None:
+    """dbt model a query belongs to, or None.
+
+    Looks for dbt's JSON metadata in two places:
+
+    * ``query_tag``, for projects that set one:
+      ``{"app": "dbt", "node_id": "model.project.orders"}``, optionally wrapped in
+      ``dbt_snowflake_query_tags``.
+    * The comment dbt appends to every Snowflake query by default, with the same
+      ``app`` and ``node_id`` keys.
+
+    DBT_USAGE_SQL applies the same rules inside Snowflake.
     """
-    if not query_tag:
-        return None
+    node_id = _node_id_from_tag(query_tag)
+    if node_id is None and query_text:
+        tail = query_text[-8000:]
+        match = _DBT_NODE_ID.search(tail) if _DBT_APP.search(tail) else None
+        node_id = match.group(1) if match else None
+    return _model_name(node_id) if node_id else None
+
+
+def _node_id_from_tag(query_tag: str | None) -> str | None:
     try:
-        tag = json.loads(query_tag)
-        if not isinstance(tag, dict):
-            return None
-        # Unwrap nested dbt_snowflake_query_tags format
-        if "dbt_snowflake_query_tags" in tag:
-            tag = tag["dbt_snowflake_query_tags"]
-        app = tag.get("app", "")
-        if not isinstance(app, str) or not app.lower().startswith("dbt"):
-            return None
-        node_id = tag.get("node_id", "")
-        if isinstance(node_id, str) and node_id.startswith("model."):
-            return node_id.rsplit(".", 1)[-1]
+        tag = json.loads(query_tag or "")
+    except (json.JSONDecodeError, TypeError):
         return None
-    except (json.JSONDecodeError, AttributeError, TypeError):
+    if isinstance(tag, dict) and "dbt_snowflake_query_tags" in tag:
+        tag = tag["dbt_snowflake_query_tags"]
+    if not isinstance(tag, dict) or not str(tag.get("app", "")).lower().startswith("dbt"):
         return None
+    node_id = tag.get("node_id")
+    return node_id if isinstance(node_id, str) else None
 
 
 def _to_float(value) -> float | None:

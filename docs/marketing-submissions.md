@@ -86,7 +86,7 @@ Best time: Tuesday to Thursday, 8 to 10am US Eastern. Be in the comments for 2 h
 
 ## 4. dbt Community Slack (#tools-and-integrations) and Locally Optimistic Slack
 
-> Sharing a free tool for Snowflake + dbt teams: `frostwatch audit` gives you a savings report in about a minute (read-only, local). The full app also attributes Snowflake credits to dbt models via query_tag, flags models crossing a cost threshold, and can post a cost summary on PRs from GitHub Actions. Sample report: https://arunrajiah.github.io/frostwatch/sample-audit.html. Feedback welcome.
+> Sharing a free tool for Snowflake + dbt teams: `frostwatch audit` gives you a savings report in about a minute (read-only, local). The full app also shows Snowflake cost per dbt model, flags models crossing a cost threshold, and can post a cost summary on PRs from GitHub Actions. Sample report: https://arunrajiah.github.io/frostwatch/sample-audit.html. Feedback welcome.
 
 ---
 
