@@ -45,6 +45,32 @@ These paths stay open without a token: `GET /api/health` (for container health c
 
 There is one token for the whole install, shared by everyone who uses it. For per-person logins or SSO, put FrostWatch behind your company's login proxy, such as oauth2-proxy, Cloudflare Access, Google IAP or your ingress controller's auth. Keep a token set as well.
 
+## Read-only viewer mode
+
+Turn on read-only mode when people should see the dashboards but not change anything from the browser:
+
+```yaml
+read_only: true
+```
+
+Or set `FROSTWATCH_READ_ONLY=true`, or start with `frostwatch serve --read-only`.
+
+In read-only mode the API refuses every `POST`, `PUT`, `PATCH` and `DELETE` under `/api` with `403`, except signing in and out. That turns off:
+
+| Action | Why it is locked |
+| --- | --- |
+| Saving settings and testing connections | Changes the install's config |
+| Sync now (one account or all) | Runs queries on Snowflake, which uses credits |
+| Run the scheduled report now | Sends Slack and email messages |
+| Generate a report, run the savings advisor, explain in plain English, query rewrites | Can call your LLM provider, which can cost money |
+| Uploading a dbt manifest, syncing dbt Cloud | Changes stored data |
+
+Every page still loads, with the same data. The UI shows a **Read-only** badge and disables the buttons above. The scheduler keeps syncing and sending digests on its own schedule.
+
+The setting lives only in `config.yaml` or the environment. The settings API does not accept it, so nobody can turn it off from the browser. To change anything, edit `config.yaml` and restart FrostWatch.
+
+Read-only mode is not a login. It applies to everyone who can open the install, so keep an access token set as well when FrostWatch is reachable beyond localhost. `frostwatch demo --read-only` is handy for a public demo.
+
 ## Other good practice
 
 - Serve FrostWatch over HTTPS, for example behind a reverse proxy, whenever it is reachable beyond one machine. Otherwise the token and your data cross the network in plain text.

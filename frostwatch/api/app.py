@@ -14,6 +14,7 @@ from slowapi.errors import RateLimitExceeded
 from frostwatch.api.auth import AuthMiddleware
 from frostwatch.api.auth import router as auth_router
 from frostwatch.api.limiter import limiter
+from frostwatch.api.read_only import ReadOnlyMiddleware
 from frostwatch.api.routes.accounts import router as accounts_router
 from frostwatch.api.routes.advisor import router as advisor_router
 from frostwatch.api.routes.anomalies import router as anomalies_router
@@ -142,6 +143,8 @@ def create_app() -> FastAPI:
     cors_origins = load_config().cors_origins
     # Starlette runs the last-added middleware first: CORS, then auth, then account.
     app.add_middleware(AccountMiddleware)
+    # Runs after auth, so a signed-out visitor still gets 401, not 403.
+    app.add_middleware(ReadOnlyMiddleware)
     app.add_middleware(AuthMiddleware)
     app.add_middleware(
         CORSMiddleware,

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { READ_ONLY_TITLE, useReadOnly } from '../components/AuthGate';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { FileText, RefreshCw, AlertTriangle, Clock, ChevronRight, Wind } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
@@ -16,6 +17,7 @@ function fmtDateTime(str: string) {
 }
 
 export default function Reports() {
+  const readOnly = useReadOnly();
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [genError, setGenError] = useState<string | null>(null);
   const [genSuccess, setGenSuccess] = useState<string | null>(null);
@@ -60,7 +62,8 @@ export default function Reports() {
           </button>
           <button
             onClick={() => genMutation.mutate()}
-            disabled={genMutation.isPending}
+            disabled={genMutation.isPending || readOnly}
+            title={readOnly ? READ_ONLY_TITLE : undefined}
             className="flex items-center gap-2 px-4 py-2 rounded-lg bg-frost-500 text-white text-sm font-medium hover:bg-frost-600 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
           >
             {genMutation.isPending ? (

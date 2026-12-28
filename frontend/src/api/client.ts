@@ -462,6 +462,7 @@ export const getTeamCosts = (days = 30): Promise<TeamCostSummary> =>
 export interface AuthStatus {
   auth_required: boolean;
   authenticated: boolean;
+  read_only: boolean;
 }
 
 export const getAuthStatus = (): Promise<AuthStatus> => request<AuthStatus>('/auth/status');

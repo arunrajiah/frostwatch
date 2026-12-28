@@ -207,6 +207,10 @@ class FrostWatchConfig(BaseSettings):
     # can reach the port: set one whenever FrostWatch listens beyond localhost.
     # Generate one with `frostwatch token`. See docs/security.md.
     auth_token: SecretStr = SecretStr("")
+    # Viewer mode: the API refuses every change (settings, syncs, reports, LLM
+    # calls). Set it in config.yaml or FROSTWATCH_READ_ONLY; the UI cannot turn
+    # it off. See docs/security.md.
+    read_only: bool = False
 
     # USD price per credit (legacy name kept for config compatibility).
     credits_per_dollar: float = 3.0

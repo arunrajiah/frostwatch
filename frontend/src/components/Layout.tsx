@@ -17,6 +17,7 @@ import {
   Users,
   LogOut,
   Building2,
+  Eye,
 } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -28,7 +29,7 @@ import {
   getAuthStatus,
   signOut,
 } from '../api/client';
-import { AUTH_QUERY_KEY } from './AuthGate';
+import { AUTH_QUERY_KEY, READ_ONLY_TITLE } from './AuthGate';
 import { formatDistanceToNow } from 'date-fns';
 import clsx from 'clsx';
 
@@ -112,7 +113,7 @@ export default function Layout({ children }: LayoutProps) {
   async function handleSignOut() {
     const status = await signOut().catch(() => null);
     // Show the sign-in screen at once, then drop everything cached while signed in.
-    queryClient.setQueryData(AUTH_QUERY_KEY, status ?? { auth_required: true, authenticated: false });
+    queryClient.setQueryData(AUTH_QUERY_KEY, status ?? { auth_required: true, authenticated: false, read_only: auth?.read_only ?? false });
     queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== AUTH_QUERY_KEY[0] });
   }
 
@@ -216,9 +217,19 @@ export default function Layout({ children }: LayoutProps) {
             </div>
           )}
 
+          {auth?.read_only && (
+            <div
+              title={READ_ONLY_TITLE}
+              className="flex items-center justify-center gap-1.5 px-3 py-1 rounded-md bg-gray-900 border border-gray-800 text-xs text-gray-400"
+            >
+              <Eye size={12} /> Read-only
+            </div>
+          )}
+
           <button
             onClick={() => syncMutation.mutate()}
-            disabled={syncMutation.isPending}
+            disabled={syncMutation.isPending || auth?.read_only}
+            title={auth?.read_only ? READ_ONLY_TITLE : undefined}
             className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-frost-500/10 text-frost-400 border border-frost-500/20 text-sm font-medium hover:bg-frost-500/20 transition-colors duration-150 disabled:opacity-60 disabled:cursor-not-allowed"
           >
             <RefreshCw

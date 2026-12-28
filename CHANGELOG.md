@@ -11,6 +11,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Read-only viewer mode. With `read_only: true` (or `FROSTWATCH_READ_ONLY`, or `serve --read-only`) every page still works, but the API refuses settings changes, syncs, report runs and LLM calls with `403`, and the UI shows a Read-only badge with those buttons disabled. It cannot be turned off from the browser. See [Securing your install](docs/security.md#read-only-viewer-mode).
+
 - Weekly cost digest per team. Give a team a `slack_webhook_url` and it gets its own weekly Slack message with its cost, trend, budget use and top users, on the `schedule_cron` schedule. `frostwatch team-digest` sends the digests now, and `--dry-run` prints them instead. See [Teams](docs/teams.md#weekly-digest-per-team).
 - `frostwatch config show` lists how many teams are configured and how many have a digest.
 

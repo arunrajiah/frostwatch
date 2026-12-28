@@ -29,15 +29,23 @@ def serve(
     ),
     port: int = typer.Option(8000, "--port", "-p", help="Bind port"),
     reload: bool = typer.Option(False, "--reload", "-r", help="Enable auto-reload"),
+    read_only: bool = typer.Option(
+        False, "--read-only", help="Viewer mode: the UI and API refuse every change"
+    ),
 ) -> None:
     """Start the FrostWatch API server."""
     import uvicorn
+
+    if read_only:
+        os.environ["FROSTWATCH_READ_ONLY"] = "true"  # picked up by the API's load_config()
 
     from frostwatch.core.config import load_config
 
     console.print(
         f"[bold cyan]FrostWatch v{__version__}[/bold cyan] starting on http://{host}:{port}"
     )
+    if load_config().read_only:
+        console.print("[cyan]Read-only mode:[/cyan] the UI and API will refuse every change.")
     if host not in ("127.0.0.1", "localhost", "::1") and not (
         load_config().auth_token.get_secret_value()
     ):
@@ -302,6 +310,9 @@ def config_show() -> None:
 def demo(
     host: str = typer.Option("127.0.0.1", "--host", help="Bind host"),
     port: int = typer.Option(8000, "--port", "-p", help="Bind port"),
+    read_only: bool = typer.Option(
+        False, "--read-only", help="Viewer mode, e.g. for a public demo"
+    ),
     skip_seed: bool = typer.Option(
         False, "--skip-seed", help="Skip seeding and just start the server"
     ),
@@ -319,6 +330,8 @@ def demo(
         demo_db.unlink(missing_ok=True)
     os.environ["FROSTWATCH_DB_PATH"] = str(demo_db)  # picked up by the API's load_config()
     os.environ["FROSTWATCH_ACCOUNTS"] = "[]"  # demo is always one synthetic account
+    if read_only:
+        os.environ["FROSTWATCH_READ_ONLY"] = "true"
     from frostwatch.demo.seed import DEMO_TEAMS
 
     os.environ["FROSTWATCH_TEAMS"] = json.dumps(DEMO_TEAMS)  # teams for the synthetic users

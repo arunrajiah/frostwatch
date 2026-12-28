@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { ReadOnlyNotice, useReadOnly } from '../components/AuthGate';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Database, Zap, Bell, Clock, DollarSign, Save, RefreshCw,
@@ -98,6 +99,7 @@ function PasswordField({ value, onChange, placeholder }: PasswordFieldProps) {
 }
 
 export default function Settings() {
+  const readOnly = useReadOnly();
   const queryClient = useQueryClient();
   const [form, setForm] = useState<Partial<SettingsResponse>>({});
   const [password, setPassword] = useState('');
@@ -221,6 +223,8 @@ export default function Settings() {
 
   return (
     <div className="p-6 space-y-5">
+      <ReadOnlyNotice what="settings can be viewed but not changed here." />
+      <fieldset disabled={readOnly} className="space-y-5 min-w-0">
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-4">
         <div>
@@ -623,6 +627,7 @@ export default function Settings() {
           )}
         </button>
       </div>
+      </fieldset>
     </div>
   );
 }

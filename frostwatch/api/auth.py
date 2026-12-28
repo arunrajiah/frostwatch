@@ -21,6 +21,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from frostwatch.api.limiter import limiter
+from frostwatch.api.read_only import is_read_only
 
 COOKIE_NAME = "frostwatch_session"
 COOKIE_MAX_AGE = 30 * 24 * 3600  # 30 days
@@ -98,6 +99,8 @@ router = APIRouter()
 class AuthStatus(BaseModel):
     auth_required: bool
     authenticated: bool
+    # Viewer mode: the UI hides every control that would change something.
+    read_only: bool = False
 
 
 class LoginRequest(BaseModel):
@@ -108,7 +111,11 @@ class LoginRequest(BaseModel):
 async def auth_status(request: Request) -> AuthStatus:
     token = _token(request.app)
     headers = {k.lower(): v for k, v in request.headers.items()}
-    return AuthStatus(auth_required=bool(token), authenticated=is_authorized(token, headers))
+    return AuthStatus(
+        auth_required=bool(token),
+        authenticated=is_authorized(token, headers),
+        read_only=is_read_only(request.app),
+    )
 
 
 @router.post("/auth/login", response_model=AuthStatus)
@@ -116,7 +123,9 @@ async def auth_status(request: Request) -> AuthStatus:
 async def login(request: Request, body: LoginRequest, response: Response) -> AuthStatus:
     token = _token(request.app)
     if not token:
-        return AuthStatus(auth_required=False, authenticated=True)
+        return AuthStatus(
+            auth_required=False, authenticated=True, read_only=is_read_only(request.app)
+        )
     if not hmac.compare_digest(body.token.strip(), token):
         raise HTTPException(status_code=401, detail="That access token is not right.")
     response.set_cookie(
@@ -128,13 +137,17 @@ async def login(request: Request, body: LoginRequest, response: Response) -> Aut
         secure=request.url.scheme == "https",
         path="/",
     )
-    return AuthStatus(auth_required=True, authenticated=True)
+    return AuthStatus(auth_required=True, authenticated=True, read_only=is_read_only(request.app))
 
 
 @router.post("/auth/logout", response_model=AuthStatus)
 async def logout(request: Request, response: Response) -> AuthStatus:
     response.delete_cookie(COOKIE_NAME, path="/")
-    return AuthStatus(auth_required=bool(_token(request.app)), authenticated=False)
+    return AuthStatus(
+        auth_required=bool(_token(request.app)),
+        authenticated=False,
+        read_only=is_read_only(request.app),
+    )
 
 
 @router.get("/health", include_in_schema=False)
